@@ -22,7 +22,6 @@ import {
     BookOpen,
     BarChart3,
     Wallet,
-    Printer,
     ArrowDownLeft,
     Landmark,
 } from 'lucide-react';
@@ -58,12 +57,6 @@ export default function Dashboard({
         <AdminLayout
             title="Executive Dashboard"
             subtitle="Karuthal Care Home Nurse Service — Operations, Duty Roster & Accounting Overview"
-            headerActions={
-                <Button variant="outline" size="sm" onClick={() => window.print()} className="hidden sm:inline-flex">
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>Print Report</span>
-                </Button>
-            }
         >
             <Head title="Admin Dashboard - Karuthal Care" />
 
@@ -283,16 +276,29 @@ export default function Dashboard({
                         </div>
                     </CardHeader>
                     <CardContent className="pt-2 p-4 sm:p-5 sm:pt-3">
-                        {hoveredMonth && (
-                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-emerald-50 px-3.5 py-2 rounded-xl border border-emerald-200 text-xs">
-                                <span className="font-bold text-emerald-950">{hoveredMonth.label} Summary</span>
-                                <div className="flex flex-wrap items-center gap-3 sm:gap-4 font-semibold text-emerald-800">
-                                    <span>Office: {formatCurrency(hoveredMonth.office_revenue)}</span>
-                                    <span>Billed: {formatCurrency(hoveredMonth.customer_billed)}</span>
-                                    <span>Cases: {hoveredMonth.bookings_count}</span>
-                                </div>
-                            </div>
-                        )}
+                        <div
+                            className={`mb-3 min-h-[38px] flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl border text-xs transition-colors duration-150 ${
+                                hoveredMonth
+                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                                    : 'bg-slate-50 border-slate-200/70 text-slate-500'
+                            }`}
+                        >
+                            {hoveredMonth ? (
+                                <>
+                                    <span className="font-bold text-emerald-950">{hoveredMonth.label} Summary</span>
+                                    <div className="flex flex-wrap items-center gap-3 sm:gap-4 font-semibold text-emerald-800">
+                                        <span>Office: {formatCurrency(hoveredMonth.office_revenue)}</span>
+                                        <span>Billed: {formatCurrency(hoveredMonth.customer_billed)}</span>
+                                        <span>Cases: {hoveredMonth.bookings_count}</span>
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <span className="font-semibold text-slate-600">Monthly Summary</span>
+                                    <span className="text-[11px] text-slate-500">Hover or tap any month bar</span>
+                                </>
+                            )}
+                        </div>
                         {monthly_trends.length === 0 ? (
                             <p className="py-12 text-center text-xs text-slate-400">No monthly data available yet.</p>
                         ) : (
@@ -313,15 +319,15 @@ export default function Dashboard({
                                                 onClick={() => setHoveredMonth(isSelected ? null : m)}
                                                 className="flex-1 min-w-[44px] flex flex-col items-center justify-end h-full group cursor-pointer focus:outline-none"
                                             >
-                                                <span className={`text-[10px] font-bold mb-1 whitespace-nowrap ${isSelected ? 'text-[#176042]' : 'text-slate-500 opacity-85 group-hover:opacity-100 group-hover:text-[#176042]'}`}>
+                                                <span className={`text-[10px] font-bold mb-1 whitespace-nowrap ${isSelected ? 'text-[#176042]' : 'text-slate-500 group-hover:text-[#176042]'}`}>
                                                     {displayVal}
                                                 </span>
                                                 <div className="w-full max-w-[42px] flex-1 flex items-end justify-center">
                                                     <div
                                                         style={{ height: `${pct}%` }}
-                                                        className={`w-full rounded-t-lg transition-all shadow-sm ${
+                                                        className={`w-full rounded-t-lg transition-colors duration-150 shadow-sm ${
                                                             isSelected
-                                                                ? 'bg-gradient-to-t from-[#114B33] to-teal-400 ring-2 ring-emerald-500/40'
+                                                                ? 'bg-gradient-to-t from-[#114B33] to-teal-400'
                                                                 : 'bg-gradient-to-t from-[#176042] to-emerald-400 group-hover:from-[#114B33] group-hover:to-teal-400'
                                                         }`}
                                                     />

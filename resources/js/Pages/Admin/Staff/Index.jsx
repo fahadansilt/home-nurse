@@ -7,7 +7,7 @@ import { Button } from '@/Components/ui/button';
 import { Dialog } from '@/Components/ui/dialog';
 import { Input, Label, Select, Textarea } from '@/Components/ui/input';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { Search, UserPlus, Phone, MapPin, Edit3, Eye, Briefcase, Printer } from 'lucide-react';
+import { Search, UserPlus, Phone, MapPin, Edit3, Eye, Briefcase } from 'lucide-react';
 
 export default function StaffIndex({ staffList = [], districts = [], filters = {} }) {
     const [search, setSearch] = useState(filters.search || '');
@@ -95,17 +95,11 @@ export default function StaffIndex({ staffList = [], districts = [], filters = {
             title="Staff & Nurse Registry"
             subtitle="Manage nurses, hospital bystanders, home attendants, districts, and payout history"
             headerActions={
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                    <Button variant="outline" size="sm" onClick={() => window.print()} className="hidden sm:inline-flex">
-                        <Printer className="w-3.5 h-3.5" />
-                        <span>Print</span>
-                    </Button>
-                    <Button size="sm" onClick={() => setIsAddOpen(true)} className="px-2.5 sm:px-3">
-                        <UserPlus className="w-4 h-4" />
-                        <span className="sm:hidden">Add Staff</span>
-                        <span className="hidden sm:inline">Add Nurse / Staff</span>
-                    </Button>
-                </div>
+                <Button size="sm" onClick={() => setIsAddOpen(true)} className="px-2.5 sm:px-3">
+                    <UserPlus className="w-4 h-4" />
+                    <span className="sm:hidden">Add Staff</span>
+                    <span className="hidden sm:inline">Add Nurse / Staff</span>
+                </Button>
             }
         >
             <Head title="Staff Directory - Karuthal Care" />
@@ -174,11 +168,6 @@ export default function StaffIndex({ staffList = [], districts = [], filters = {
                         <option value="active">Active Only</option>
                         <option value="inactive">Inactive Only</option>
                     </Select>
-
-                    <Button variant="outline" size="sm" onClick={() => window.print()} className="col-span-2 sm:hidden">
-                        <Printer className="w-3.5 h-3.5" />
-                        <span>Print Directory</span>
-                    </Button>
                 </div>
             </div>
 

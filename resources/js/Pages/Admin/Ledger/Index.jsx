@@ -505,14 +505,14 @@ export default function LedgerIndex({
                         <option value="cancelled">Cancelled</option>
                     </Select>
 
-                    <a href={exportCsvUrl} className="sm:hidden">
+                    <a href={exportCsvUrl} className="col-span-2 sm:hidden">
                         <Button variant="outline" size="sm" className="w-full">
                             <Download className="w-3.5 h-3.5" />
-                            <span>CSV</span>
+                            <span>Export CSV</span>
                         </Button>
                     </a>
 
-                    <Button variant="outline" size="sm" onClick={() => window.print()} className="w-full sm:w-auto">
+                    <Button variant="outline" size="sm" onClick={() => window.print()} className="hidden sm:inline-flex">
                         <Printer className="w-3.5 h-3.5" />
                         <span>Print</span>
                     </Button>

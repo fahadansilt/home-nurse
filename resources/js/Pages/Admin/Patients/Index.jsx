@@ -7,7 +7,7 @@ import { Button } from '@/Components/ui/button';
 import { Dialog } from '@/Components/ui/dialog';
 import { Input, Label, Select, Textarea } from '@/Components/ui/input';
 import { formatDate } from '@/lib/utils';
-import { Search, Phone, MapPin, Edit3, UserPlus, Eye, Printer } from 'lucide-react';
+import { Search, Phone, MapPin, Edit3, UserPlus, Eye } from 'lucide-react';
 
 export default function PatientsIndex({ patients = [], filters = {} }) {
     const [search, setSearch] = useState(filters.search || '');
@@ -85,12 +85,6 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
         <AdminLayout
             title="Patients & Bystander Directory"
             subtitle="Complete patient profiles, care categories, and multiple family phone contacts"
-            headerActions={
-                <Button variant="outline" size="sm" onClick={() => window.print()}>
-                    <Printer className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Print</span>
-                </Button>
-            }
         >
             <Head title="Patients Directory - Karuthal Care" />
 
