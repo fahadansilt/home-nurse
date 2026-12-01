@@ -42,7 +42,7 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
             title="Accounting Cashbook & Journal"
             subtitle="Complete inflow & outflow ledger across Cash, GPay, and Bank Transfers"
             headerActions={
-                <a href={exportUrl}>
+                <a href={exportUrl} className="hidden sm:inline-flex">
                     <Button variant="outline" size="sm">
                         <Download className="w-3.5 h-3.5" />
                         <span>Export CSV</span>
@@ -53,83 +53,83 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
             <Head title="Accounting Journal - Karuthal Care" />
 
             {/* FINANCIAL SUMMARY CARDS */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 print:hidden">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5 sm:mb-6 print:hidden">
                 <Card>
-                    <CardContent className="p-4">
-                        <div className="flex items-center justify-between text-emerald-700">
-                            <span className="text-xs font-bold uppercase">Total Inflows (Credit)</span>
-                            <ArrowDownLeft className="w-5 h-5" />
+                    <CardContent className="p-3.5 sm:p-4">
+                        <div className="flex items-center justify-between text-emerald-700 gap-1">
+                            <span className="text-[10px] sm:text-xs font-bold uppercase leading-tight">Inflows (Cr)</span>
+                            <ArrowDownLeft className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
                         </div>
-                        <p className="text-2xl font-black text-slate-900 mt-2">{formatCurrency(summary.total_inflow_credit)}</p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">Customer payments &amp; office fees</p>
+                        <p className="text-lg sm:text-2xl font-black text-slate-900 mt-1.5 sm:mt-2">{formatCurrency(summary.total_inflow_credit)}</p>
+                        <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5">Payments &amp; fees</p>
                     </CardContent>
                 </Card>
 
                 <Card>
-                    <CardContent className="p-4">
-                        <div className="flex items-center justify-between text-rose-700">
-                            <span className="text-xs font-bold uppercase">Total Outflows (Debit)</span>
-                            <ArrowUpRight className="w-5 h-5" />
+                    <CardContent className="p-3.5 sm:p-4">
+                        <div className="flex items-center justify-between text-rose-700 gap-1">
+                            <span className="text-[10px] sm:text-xs font-bold uppercase leading-tight">Outflows (Dr)</span>
+                            <ArrowUpRight className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
                         </div>
-                        <p className="text-2xl font-black text-slate-900 mt-2">{formatCurrency(summary.total_outflow_debit)}</p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">Staff salary payouts &amp; advances</p>
+                        <p className="text-lg sm:text-2xl font-black text-slate-900 mt-1.5 sm:mt-2">{formatCurrency(summary.total_outflow_debit)}</p>
+                        <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5">Salaries &amp; advances</p>
                     </CardContent>
                 </Card>
 
                 <Card>
-                    <CardContent className="p-4">
-                        <div className="flex items-center justify-between text-blue-700">
-                            <span className="text-xs font-bold uppercase">Net Cash Retained</span>
-                            <TrendingUp className="w-5 h-5" />
+                    <CardContent className="p-3.5 sm:p-4">
+                        <div className="flex items-center justify-between text-blue-700 gap-1">
+                            <span className="text-[10px] sm:text-xs font-bold uppercase leading-tight">Net Retained</span>
+                            <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
                         </div>
-                        <p className="text-2xl font-black text-blue-700 mt-2">{formatCurrency(summary.net_cash_balance)}</p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">Inflows minus payouts</p>
+                        <p className="text-lg sm:text-2xl font-black text-blue-700 mt-1.5 sm:mt-2">{formatCurrency(summary.net_cash_balance)}</p>
+                        <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5">Inflows minus payouts</p>
                     </CardContent>
                 </Card>
 
                 <Card>
-                    <CardContent className="p-4">
-                        <div className="flex items-center justify-between text-purple-700">
-                            <span className="text-xs font-bold uppercase">Office Charges Earned</span>
-                            <DollarSign className="w-5 h-5" />
+                    <CardContent className="p-3.5 sm:p-4">
+                        <div className="flex items-center justify-between text-purple-700 gap-1">
+                            <span className="text-[10px] sm:text-xs font-bold uppercase leading-tight">Office Earned</span>
+                            <DollarSign className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
                         </div>
-                        <p className="text-2xl font-black text-purple-700 mt-2">{formatCurrency(summary.total_commission)}</p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">Agency commission bookings</p>
+                        <p className="text-lg sm:text-2xl font-black text-purple-700 mt-1.5 sm:mt-2">{formatCurrency(summary.total_commission)}</p>
+                        <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5">Agency commission</p>
                     </CardContent>
                 </Card>
             </div>
 
             {/* FILTER BAR */}
-            <div className="bg-white p-4 rounded-2xl border border-slate-200/80 mb-5 shadow-sm flex flex-wrap items-center justify-between gap-4 print:hidden">
+            <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 mb-4 sm:mb-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 print:hidden">
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
                         applyFilters(selectedFlow, selectedMethod, search);
                     }}
-                    className="flex items-center space-x-2 flex-1 min-w-[240px] max-w-md"
+                    className="flex items-center gap-2 w-full lg:max-w-md"
                 >
-                    <div className="relative w-full">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <div className="relative flex-1">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 sm:top-2.5" />
                         <Input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search note, booking code, patient, staff..."
-                            className="pl-9 bg-slate-50 text-xs"
+                            className="pl-9 bg-slate-50 text-sm sm:text-xs"
                         />
                     </div>
-                    <Button type="submit" size="sm" variant="secondary">
+                    <Button type="submit" size="sm" variant="secondary" className="shrink-0">
                         Filter
                     </Button>
                 </form>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                     <Select
                         value={selectedFlow}
                         onChange={(e) => {
                             setSelectedFlow(e.target.value);
                             applyFilters(e.target.value, selectedMethod, search);
                         }}
-                        className="w-auto text-xs bg-slate-50 font-semibold"
+                        className="sm:w-auto text-xs bg-slate-50 font-semibold"
                     >
                         <option value="all">All Cash Flows</option>
                         <option value="CREDIT">Inflow (Credit +)</option>
@@ -142,17 +142,24 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
                             setSelectedMethod(e.target.value);
                             applyFilters(selectedFlow, e.target.value, search);
                         }}
-                        className="w-auto text-xs bg-slate-50 font-semibold"
+                        className="sm:w-auto text-xs bg-slate-50 font-semibold"
                     >
-                        <option value="all">All Payment Methods</option>
+                        <option value="all">All Methods</option>
                         <option value="CASH">Cash</option>
                         <option value="GPAY">Google Pay (GPay)</option>
                         <option value="BANK_TRANSFER">Bank Transfer</option>
                     </Select>
 
-                    <Button variant="outline" size="sm" onClick={() => window.print()}>
+                    <a href={exportUrl} className="sm:hidden">
+                        <Button variant="outline" size="sm" className="w-full">
+                            <Download className="w-3.5 h-3.5" />
+                            <span>CSV</span>
+                        </Button>
+                    </a>
+
+                    <Button variant="outline" size="sm" onClick={() => window.print()} className="w-full sm:w-auto">
                         <Printer className="w-3.5 h-3.5" />
-                        <span>Print Journal</span>
+                        <span>Print</span>
                     </Button>
                 </div>
             </div>
@@ -177,9 +184,67 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
                 </div>
             </div>
 
-            {/* TRANSACTIONS JOURNAL TABLE */}
+            {/* MOBILE JOURNAL CARDS */}
+            <div className="md:hidden space-y-2.5 mb-4 print:hidden">
+                {entries.data?.length === 0 ? (
+                    <Card>
+                        <CardContent className="py-12 text-center text-sm text-slate-400">
+                            No accounting transactions match your filter.
+                        </CardContent>
+                    </Card>
+                ) : (
+                    entries.data?.map((entry) => {
+                        const isCredit = entry.flow_type === 'CREDIT';
+                        const partyLabel =
+                            !['CUSTOMER_PAYMENT', 'CUSTOMER_ADVANCE', 'OFFICE_COMMISSION'].includes(entry.entry_type) && entry.staff
+                                ? `${entry.staff.name} (Nurse)`
+                                : entry.booking?.patient
+                                  ? `${entry.booking.patient.name} (Patient)`
+                                  : '-';
+                        return (
+                            <Card key={`mobile-${entry.id}`}>
+                                <CardContent className="p-3.5 space-y-2">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="space-y-1 min-w-0">
+                                            <Badge
+                                                variant={
+                                                    entry.entry_type === 'OFFICE_COMMISSION'
+                                                        ? 'purple'
+                                                        : isCredit
+                                                          ? 'success'
+                                                          : 'destructive'
+                                                }
+                                            >
+                                                {entry.entry_type.replaceAll('_', ' ')}
+                                            </Badge>
+                                            <p className="text-sm font-bold text-slate-900 truncate">{partyLabel}</p>
+                                        </div>
+                                        <div className="text-right shrink-0">
+                                            <span className={`text-base font-black block ${isCredit ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                                {isCredit ? '+' : '-'}{formatCurrency(entry.amount)}
+                                            </span>
+                                            <Badge variant="secondary" className="text-[10px] mt-0.5">{entry.payment_method}</Badge>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1.5 border-t border-slate-100">
+                                        <span>{formatDate(entry.transaction_date)}</span>
+                                        <span className="font-mono font-bold text-blue-700">{entry.booking?.booking_code || '-'}</span>
+                                    </div>
+                                    {entry.reference_note && (
+                                        <p className="text-xs text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
+                                            {entry.reference_note}
+                                        </p>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        );
+                    })
+                )}
+            </div>
+
+            {/* TRANSACTIONS JOURNAL TABLE (Desktop & Print) */}
             <Card className="overflow-hidden print:overflow-visible print:border-0 print:shadow-none print:rounded-none">
-                <div className="overflow-x-auto print:overflow-visible">
+                <div className="hidden md:block print:block overflow-x-auto print:overflow-visible">
                     <table className="w-full text-left text-xs print:text-[10px]">
                         <thead className="bg-slate-900 text-white uppercase text-[11px] font-bold print:bg-slate-100 print:text-slate-900 print:border-y-2 print:border-slate-900">
                             <tr>
@@ -268,11 +333,11 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
 
                 {/* PAGINATION FOOTER */}
                 {entries.last_page > 1 && (
-                    <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs print:hidden">
-                        <span className="text-slate-500 font-medium">
+                    <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs print:hidden">
+                        <span className="text-slate-500 font-medium text-center sm:text-left">
                             Showing <strong>{entries.from}</strong> to <strong>{entries.to}</strong> of <strong>{entries.total}</strong> entries
                         </span>
-                        <div className="flex items-center space-x-1.5">
+                        <div className="flex items-center justify-between sm:justify-end gap-2">
                             {entries.prev_page_url ? (
                                 <Link href={entries.prev_page_url} preserveState>
                                     <Button variant="outline" size="sm">

@@ -11,10 +11,10 @@ const variantStyles = {
 };
 
 const sizeStyles = {
-    default: 'h-9 px-4 py-2 text-sm',
-    sm: 'h-8 rounded-lg px-3 text-xs',
-    lg: 'h-10 rounded-xl px-6 text-sm',
-    icon: 'h-8 w-8 p-0',
+    default: 'h-10 sm:h-9 px-4 py-2 text-sm',
+    sm: 'h-9 sm:h-8 rounded-lg px-3 text-xs',
+    lg: 'h-11 sm:h-10 rounded-xl px-6 text-sm',
+    icon: 'h-9 w-9 sm:h-8 sm:w-8 p-0',
 };
 
 export const Button = React.forwardRef(

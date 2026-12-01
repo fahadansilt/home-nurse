@@ -82,13 +82,13 @@ export default function Dashboard({
             </div>
 
             {/* HERO ACTION HEADER */}
-            <div className="mb-6 rounded-2xl bg-gradient-to-r from-[#0F3D2A] via-[#155239] to-slate-900 p-6 text-white shadow-lg border border-emerald-900/60 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 print:hidden">
+            <div className="mb-5 sm:mb-6 rounded-2xl bg-gradient-to-r from-[#0F3D2A] via-[#155239] to-slate-900 p-4 sm:p-6 text-white shadow-lg border border-emerald-900/60 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 print:hidden">
                 <div className="space-y-1.5">
                     <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-0.5 text-[11px] font-semibold text-emerald-200">
-                        <span className="h-2 w-2 rounded-full bg-[#E6B45C] animate-pulse" />
-                        Live Operations Desk &bull; Kalamassery Medical College
+                        <span className="h-2 w-2 rounded-full bg-[#E6B45C] animate-pulse shrink-0" />
+                        <span className="truncate">Live Operations Desk &bull; Kalamassery</span>
                     </div>
-                    <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                    <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight leading-snug">
                         Karuthal Care Operations &amp; Accounting Center
                     </h2>
                     <p className="text-xs sm:text-sm text-emerald-100/80 max-w-2xl">
@@ -96,21 +96,21 @@ export default function Dashboard({
                     </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
-                    <Link href="/admin/ledger">
-                        <Button className="bg-[#E6B45C] hover:bg-[#d9a448] text-slate-950 font-bold shadow-md">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
+                    <Link href="/admin/ledger" className="col-span-2 sm:col-span-1">
+                        <Button className="w-full sm:w-auto bg-[#E6B45C] hover:bg-[#d9a448] text-slate-950 font-bold shadow-md">
                             <ClipboardList className="w-4 h-4" />
                             Open Duty Ledger
                         </Button>
                     </Link>
                     <Link href="/admin/accounting">
-                        <Button variant="outline" className="bg-white/10 border-white/25 text-white hover:bg-white/20 hover:text-white">
+                        <Button variant="outline" className="w-full sm:w-auto bg-white/10 border-white/25 text-white hover:bg-white/20 hover:text-white">
                             <ReceiptText className="w-4 h-4" />
                             Cashbook
                         </Button>
                     </Link>
                     <Link href="/admin/guide">
-                        <Button variant="outline" className="bg-white/10 border-white/25 text-white hover:bg-white/20 hover:text-white">
+                        <Button variant="outline" className="w-full sm:w-auto bg-white/10 border-white/25 text-white hover:bg-white/20 hover:text-white">
                             <BookOpen className="w-4 h-4" />
                             User Guide
                         </Button>
@@ -119,22 +119,22 @@ export default function Dashboard({
             </div>
 
             {/* PRIMARY KPI GRID */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5 print:grid-cols-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-5 print:grid-cols-4">
                 <Card className="hover:shadow-md transition-shadow print:shadow-none print:border-slate-300">
-                    <CardContent className="p-5">
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Active Patient Cases</span>
-                            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center print:hidden">
-                                <Activity className="w-4 h-4" />
+                    <CardContent className="p-3.5 sm:p-5">
+                        <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider leading-tight">Active Cases</span>
+                            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 print:hidden">
+                                <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </div>
                         </div>
-                        <div className="mt-3 flex items-baseline justify-between">
-                            <span className="text-3xl font-black text-slate-900">{metrics.active_bookings}</span>
-                            <Badge variant="default">{metrics.total_bookings} total</Badge>
+                        <div className="mt-2 sm:mt-3 flex flex-wrap items-baseline justify-between gap-1">
+                            <span className="text-2xl sm:text-3xl font-black text-slate-900">{metrics.active_bookings}</span>
+                            <Badge variant="default" className="text-[10px]">{metrics.total_bookings} total</Badge>
                         </div>
-                        <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                            <span className="text-slate-500">{metrics.active_shifts} active nurse shifts</span>
-                            <Link href="/admin/ledger?status=active" className="font-bold text-blue-600 hover:underline flex items-center print:hidden">
+                        <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] sm:text-xs gap-1">
+                            <span className="text-slate-500 truncate">{metrics.active_shifts} shifts</span>
+                            <Link href="/admin/ledger?status=active" className="font-bold text-blue-600 hover:underline flex items-center shrink-0 print:hidden">
                                 View <ArrowUpRight className="w-3.5 h-3.5 ml-0.5" />
                             </Link>
                         </div>
@@ -142,41 +142,41 @@ export default function Dashboard({
                 </Card>
 
                 <Card className="hover:shadow-md transition-shadow print:shadow-none print:border-slate-300">
-                    <CardContent className="p-5">
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Agency Revenue</span>
-                            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center print:hidden">
-                                <TrendingUp className="w-4 h-4" />
+                    <CardContent className="p-3.5 sm:p-5">
+                        <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider leading-tight">Agency Revenue</span>
+                            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 print:hidden">
+                                <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </div>
                         </div>
-                        <div className="mt-3 flex items-baseline justify-between">
-                            <span className="text-3xl font-black text-emerald-700">{formatCurrency(metrics.total_office_revenue)}</span>
-                            <Badge variant="success">Office Fee</Badge>
+                        <div className="mt-2 sm:mt-3 flex flex-wrap items-baseline justify-between gap-1">
+                            <span className="text-xl sm:text-3xl font-black text-emerald-700">{formatCurrency(metrics.total_office_revenue)}</span>
+                            <Badge variant="success" className="text-[10px] hidden sm:inline-flex">Office Fee</Badge>
                         </div>
-                        <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                            <span className="text-slate-500">Collection: {metrics.collection_rate}%</span>
-                            <Link href="/admin/accounting" className="font-bold text-emerald-700 hover:underline flex items-center print:hidden">
-                                Cashbook <ArrowUpRight className="w-3.5 h-3.5 ml-0.5" />
+                        <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] sm:text-xs gap-1">
+                            <span className="text-slate-500 truncate">Coll: {metrics.collection_rate}%</span>
+                            <Link href="/admin/accounting" className="font-bold text-emerald-700 hover:underline flex items-center shrink-0 print:hidden">
+                                Cash <ArrowUpRight className="w-3.5 h-3.5 ml-0.5" />
                             </Link>
                         </div>
                     </CardContent>
                 </Card>
 
                 <Card className="hover:shadow-md transition-shadow print:shadow-none print:border-slate-300">
-                    <CardContent className="p-5">
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Customer Due</span>
-                            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center print:hidden">
-                                <Wallet className="w-4 h-4" />
+                    <CardContent className="p-3.5 sm:p-5">
+                        <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider leading-tight">Customer Due</span>
+                            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 print:hidden">
+                                <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </div>
                         </div>
-                        <div className="mt-3 flex items-baseline justify-between">
-                            <span className="text-3xl font-black text-amber-600">{formatCurrency(metrics.pending_customer_receivables)}</span>
-                            <Badge variant="warning">Receivable</Badge>
+                        <div className="mt-2 sm:mt-3 flex flex-wrap items-baseline justify-between gap-1">
+                            <span className="text-xl sm:text-3xl font-black text-amber-600">{formatCurrency(metrics.pending_customer_receivables)}</span>
+                            <Badge variant="warning" className="text-[10px] hidden sm:inline-flex">Receivable</Badge>
                         </div>
-                        <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                            <span className="text-slate-500">Collected: {formatCurrency(metrics.total_customer_paid)}</span>
-                            <Link href="/admin/ledger" className="font-bold text-amber-700 hover:underline flex items-center print:hidden">
+                        <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] sm:text-xs gap-1">
+                            <span className="text-slate-500 truncate">Paid: {formatCurrency(metrics.total_customer_paid)}</span>
+                            <Link href="/admin/ledger" className="font-bold text-amber-700 hover:underline flex items-center shrink-0 print:hidden">
                                 Collect <ArrowUpRight className="w-3.5 h-3.5 ml-0.5" />
                             </Link>
                         </div>
@@ -184,20 +184,20 @@ export default function Dashboard({
                 </Card>
 
                 <Card className="hover:shadow-md transition-shadow print:shadow-none print:border-slate-300">
-                    <CardContent className="p-5">
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Staff Salary Due</span>
-                            <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center print:hidden">
-                                <Users className="w-4 h-4" />
+                    <CardContent className="p-3.5 sm:p-5">
+                        <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider leading-tight">Staff Salary Due</span>
+                            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 print:hidden">
+                                <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </div>
                         </div>
-                        <div className="mt-3 flex items-baseline justify-between">
-                            <span className="text-3xl font-black text-purple-700">{formatCurrency(metrics.pending_staff_payables)}</span>
-                            <Badge variant="purple">Payable</Badge>
+                        <div className="mt-2 sm:mt-3 flex flex-wrap items-baseline justify-between gap-1">
+                            <span className="text-xl sm:text-3xl font-black text-purple-700">{formatCurrency(metrics.pending_staff_payables)}</span>
+                            <Badge variant="purple" className="text-[10px] hidden sm:inline-flex">Payable</Badge>
                         </div>
-                        <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                            <span className="text-slate-500">Paid: {formatCurrency(metrics.total_staff_paid)}</span>
-                            <Link href="/admin/staff" className="font-bold text-purple-700 hover:underline flex items-center print:hidden">
+                        <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] sm:text-xs gap-1">
+                            <span className="text-slate-500 truncate">Paid: {formatCurrency(metrics.total_staff_paid)}</span>
+                            <Link href="/admin/staff" className="font-bold text-purple-700 hover:underline flex items-center shrink-0 print:hidden">
                                 Staff <ArrowUpRight className="w-3.5 h-3.5 ml-0.5" />
                             </Link>
                         </div>
@@ -255,25 +255,25 @@ export default function Dashboard({
             {/* ANALYTICS ROW: INTERACTIVE MONTHLY TREND + CASHBOOK & CARE BREAKDOWN */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
                 <Card className="lg:col-span-8 print:shadow-none print:border-slate-300">
-                    <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2">
+                    <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 p-4 sm:p-5">
                         <div>
                             <CardTitle className="flex items-center gap-2">
                                 <BarChart3 className="w-4 h-4 text-[#176042]" />
                                 Monthly Performance Overview
                             </CardTitle>
-                            <CardDescription>Switch metric or hover any month to inspect details</CardDescription>
+                            <CardDescription>Tap or hover any month bar to inspect details</CardDescription>
                         </div>
-                        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-[11px] font-bold print:hidden">
+                        <div className="grid grid-cols-3 sm:flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-[11px] font-bold print:hidden">
                             {[
                                 { key: 'office_revenue', label: 'Office Fee' },
-                                { key: 'customer_billed', label: 'Customer Billed' },
+                                { key: 'customer_billed', label: 'Billed' },
                                 { key: 'bookings_count', label: 'Duties' },
                             ].map((opt) => (
                                 <button
                                     key={opt.key}
                                     type="button"
                                     onClick={() => setChartMetric(opt.key)}
-                                    className={`px-2.5 py-1 rounded-lg transition-all ${
+                                    className={`px-2.5 py-1.5 sm:py-1 rounded-lg transition-all ${
                                         chartMetric === opt.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
                                     }`}
                                 >
@@ -282,12 +282,12 @@ export default function Dashboard({
                             ))}
                         </div>
                     </CardHeader>
-                    <CardContent className="pt-3">
+                    <CardContent className="pt-2 p-4 sm:p-5 sm:pt-3">
                         {hoveredMonth && (
                             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-emerald-50 px-3.5 py-2 rounded-xl border border-emerald-200 text-xs">
                                 <span className="font-bold text-emerald-950">{hoveredMonth.label} Summary</span>
-                                <div className="flex flex-wrap items-center gap-4 font-semibold text-emerald-800">
-                                    <span>Office Fee: {formatCurrency(hoveredMonth.office_revenue)}</span>
+                                <div className="flex flex-wrap items-center gap-3 sm:gap-4 font-semibold text-emerald-800">
+                                    <span>Office: {formatCurrency(hoveredMonth.office_revenue)}</span>
                                     <span>Billed: {formatCurrency(hoveredMonth.customer_billed)}</span>
                                     <span>Cases: {hoveredMonth.bookings_count}</span>
                                 </div>
@@ -296,33 +296,42 @@ export default function Dashboard({
                         {monthly_trends.length === 0 ? (
                             <p className="py-12 text-center text-xs text-slate-400">No monthly data available yet.</p>
                         ) : (
-                            <div className="h-52 flex items-end gap-2 sm:gap-3 pt-4 border-b border-slate-100 pb-2">
-                                {monthly_trends.map((m) => {
-                                    const val = Number(m[chartMetric] || 0);
-                                    const pct = Math.max(12, Math.round((val / maxChartValue) * 100));
-                                    const displayVal = chartMetric === 'bookings_count' ? `${val}` : formatCurrency(val);
+                            <div className="overflow-x-auto pb-1">
+                                <div className="h-52 min-w-[440px] flex items-end gap-2 sm:gap-3 pt-4 border-b border-slate-100 pb-2">
+                                    {monthly_trends.map((m) => {
+                                        const val = Number(m[chartMetric] || 0);
+                                        const pct = Math.max(12, Math.round((val / maxChartValue) * 100));
+                                        const displayVal = chartMetric === 'bookings_count' ? `${val}` : formatCurrency(val);
+                                        const isSelected = hoveredMonth?.month_key === m.month_key;
 
-                                    return (
-                                        <div
-                                            key={m.month_key}
-                                            onMouseEnter={() => setHoveredMonth(m)}
-                                            onMouseLeave={() => setHoveredMonth(null)}
-                                            className="flex-1 flex flex-col items-center justify-end h-full group cursor-pointer"
-                                        >
-                                            <span className="text-[10px] font-bold text-slate-500 mb-1 opacity-85 group-hover:opacity-100 group-hover:text-[#176042]">
-                                                {displayVal}
-                                            </span>
-                                            <div className="w-full max-w-[44px] flex-1 flex items-end justify-center">
-                                                <div
-                                                    style={{ height: `${pct}%` }}
-                                                    className="w-full rounded-t-lg bg-gradient-to-t from-[#176042] to-emerald-400 group-hover:from-[#114B33] group-hover:to-teal-400 transition-all shadow-sm"
-                                                />
-                                            </div>
-                                            <span className="text-[11px] font-bold text-slate-700 mt-2">{m.label}</span>
-                                            <span className="text-[10px] text-slate-400">{m.bookings_count} duty</span>
-                                        </div>
-                                    );
-                                })}
+                                        return (
+                                            <button
+                                                type="button"
+                                                key={m.month_key}
+                                                onMouseEnter={() => setHoveredMonth(m)}
+                                                onMouseLeave={() => setHoveredMonth(null)}
+                                                onClick={() => setHoveredMonth(isSelected ? null : m)}
+                                                className="flex-1 min-w-[44px] flex flex-col items-center justify-end h-full group cursor-pointer focus:outline-none"
+                                            >
+                                                <span className={`text-[10px] font-bold mb-1 whitespace-nowrap ${isSelected ? 'text-[#176042]' : 'text-slate-500 opacity-85 group-hover:opacity-100 group-hover:text-[#176042]'}`}>
+                                                    {displayVal}
+                                                </span>
+                                                <div className="w-full max-w-[42px] flex-1 flex items-end justify-center">
+                                                    <div
+                                                        style={{ height: `${pct}%` }}
+                                                        className={`w-full rounded-t-lg transition-all shadow-sm ${
+                                                            isSelected
+                                                                ? 'bg-gradient-to-t from-[#114B33] to-teal-400 ring-2 ring-emerald-500/40'
+                                                                : 'bg-gradient-to-t from-[#176042] to-emerald-400 group-hover:from-[#114B33] group-hover:to-teal-400'
+                                                        }`}
+                                                    />
+                                                </div>
+                                                <span className="text-[11px] font-bold text-slate-700 mt-2">{m.label}</span>
+                                                <span className="text-[10px] text-slate-400">{m.bookings_count} duty</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                             </div>
                         )}
                     </CardContent>
@@ -404,18 +413,18 @@ export default function Dashboard({
             </div>
 
             {/* ACTIVE DUTIES + PENDING FINANCIAL BALANCES */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 mb-6">
                 <Card className="lg:col-span-6 print:shadow-none print:border-slate-300">
-                    <CardHeader className="flex flex-row items-center justify-between">
+                    <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 sm:p-5">
                         <div>
                             <CardTitle>Active Duties On Floor</CardTitle>
                             <CardDescription>Ongoing patient assignments requiring monitoring</CardDescription>
                         </div>
-                        <Link href="/admin/ledger?status=active" className="text-xs font-bold text-blue-600 hover:underline print:hidden">
+                        <Link href="/admin/ledger?status=active" className="text-xs font-bold text-blue-600 hover:underline shrink-0 print:hidden">
                             Manage All &rarr;
                         </Link>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="p-4 sm:p-5 pt-0">
                         {active_duties.length === 0 ? (
                             <p className="text-xs text-slate-400 py-6 text-center">No active duties currently.</p>
                         ) : (
@@ -423,9 +432,9 @@ export default function Dashboard({
                                 {active_duties.map((b) => {
                                     const shift = b.shifts?.[b.shifts.length - 1];
                                     return (
-                                        <div key={b.id} className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/50 flex items-center justify-between gap-3">
+                                        <div key={b.id} className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
                                             <div className="min-w-0">
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex items-center gap-2 flex-wrap">
                                                     {b.service_type === 'home_care' ? (
                                                         <Home className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                                                     ) : (
@@ -434,14 +443,15 @@ export default function Dashboard({
                                                     <span className="font-bold text-sm text-slate-900 truncate">{b.patient?.name}</span>
                                                     <Badge variant="success">Active</Badge>
                                                 </div>
-                                                <p className="text-xs text-slate-500 truncate mt-0.5">
+                                                <p className="text-xs text-slate-500 mt-0.5 leading-snug">
                                                     {b.location_name} {b.ward ? `• ${b.ward}` : ''} &bull; Started {formatDate(b.duty_start_date)}
                                                 </p>
                                             </div>
-                                            <div className="text-right shrink-0">
+                                            <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200/70 shrink-0 gap-2">
                                                 <p className="text-xs font-bold text-slate-900">{shift?.staff?.name || 'Unassigned'}</p>
                                                 {shift?.staff?.phone ? (
-                                                    <a href={`tel:${shift.staff.phone}`} className="text-[11px] font-semibold text-blue-600 hover:underline">
+                                                    <a href={`tel:${shift.staff.phone}`} className="inline-flex items-center gap-1 text-xs sm:text-[11px] font-bold text-blue-600 hover:underline bg-blue-50 sm:bg-transparent px-2.5 py-1 sm:p-0 rounded-lg">
+                                                        <Phone className="w-3 h-3 sm:hidden" />
                                                         {shift.staff.phone}
                                                     </a>
                                                 ) : (
@@ -457,19 +467,19 @@ export default function Dashboard({
                 </Card>
 
                 <Card className="lg:col-span-6 print:shadow-none print:border-slate-300">
-                    <CardHeader className="flex flex-row items-center justify-between">
+                    <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 sm:p-5">
                         <div>
                             <CardTitle className="flex items-center gap-2">
-                                <AlertCircle className="w-4 h-4 text-amber-600" />
+                                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
                                 Pending Balances (Receivable &amp; Payable)
                             </CardTitle>
                             <CardDescription>Cases with remaining customer collection or staff salary due</CardDescription>
                         </div>
-                        <Link href="/admin/ledger" className="text-xs font-bold text-blue-600 hover:underline print:hidden">
+                        <Link href="/admin/ledger" className="text-xs font-bold text-blue-600 hover:underline shrink-0 print:hidden">
                             Settle in Ledger &rarr;
                         </Link>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="p-4 sm:p-5 pt-0">
                         {pending_alerts.length === 0 ? (
                             <div className="py-6 text-center text-xs text-emerald-700 font-semibold">
                                 All customer and staff accounts are fully settled!
@@ -477,21 +487,21 @@ export default function Dashboard({
                         ) : (
                             <div className="space-y-2.5">
                                 {pending_alerts.map((a) => (
-                                    <div key={a.id} className="p-3 rounded-xl border border-amber-200/70 bg-amber-50/40 flex items-center justify-between gap-3">
+                                    <div key={a.id} className="p-3 rounded-xl border border-amber-200/70 bg-amber-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
                                         <div className="min-w-0">
-                                            <p className="text-xs font-bold text-slate-900 truncate">
+                                            <p className="text-xs font-bold text-slate-900">
                                                 {a.patient_name} <span className="font-mono text-slate-500">({a.booking_code})</span>
                                             </p>
-                                            <p className="text-[11px] text-slate-500 truncate">
+                                            <p className="text-[11px] text-slate-500 mt-0.5">
                                                 {a.location_name}{' '}
                                                 {a.phone && (
-                                                    <a href={`tel:${a.phone}`} className="text-blue-600 font-semibold hover:underline">
+                                                    <a href={`tel:${a.phone}`} className="text-blue-600 font-semibold hover:underline inline-flex items-center">
                                                         &bull; {a.phone}
                                                     </a>
                                                 )}
                                             </p>
                                         </div>
-                                        <div className="flex items-center gap-1.5 shrink-0">
+                                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                                             {a.customer_due > 0 && (
                                                 <Badge variant="warning">Cust Due {formatCurrency(a.customer_due)}</Badge>
                                             )}
@@ -508,18 +518,53 @@ export default function Dashboard({
             </div>
 
             {/* RECENT BOOKINGS + RECENT INQUIRIES */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
                 <Card className="lg:col-span-8 overflow-hidden print:overflow-visible print:shadow-none print:border-slate-300">
-                    <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100">
+                    <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 p-4 sm:p-5">
                         <div>
                             <CardTitle>Recent Duty Assignments</CardTitle>
                             <CardDescription>Latest patient bookings across hospitals and homes</CardDescription>
                         </div>
-                        <Link href="/admin/ledger" className="text-xs font-bold text-blue-600 hover:underline flex items-center print:hidden">
+                        <Link href="/admin/ledger" className="text-xs font-bold text-blue-600 hover:underline flex items-center shrink-0 print:hidden">
                             View Full Register <ArrowUpRight className="w-3.5 h-3.5 ml-1" />
                         </Link>
                     </CardHeader>
-                    <div className="overflow-x-auto print:overflow-visible">
+
+                    {/* Mobile Recent Duty Cards */}
+                    <div className="md:hidden divide-y divide-slate-100 print:hidden">
+                        {recent_bookings.map((b) => {
+                            const latestShift = b.shifts?.[b.shifts.length - 1];
+                            return (
+                                <div key={`m-${b.id}`} className="p-3.5 space-y-2">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <p className="font-bold text-sm text-slate-900 truncate">{b.patient?.name}</p>
+                                            <p className="text-[11px] text-slate-500">
+                                                <span className="font-mono font-bold text-blue-700">{b.booking_code}</span> &bull; {formatDate(b.duty_start_date)}
+                                            </p>
+                                        </div>
+                                        <Badge variant={b.status === 'active' ? 'default' : b.status === 'completed' ? 'success' : 'destructive'}>
+                                            {b.status}
+                                        </Badge>
+                                    </div>
+                                    <p className="text-xs text-slate-600">
+                                        {b.location_name} {b.ward ? `(${b.ward})` : ''}
+                                    </p>
+                                    <div className="flex items-center justify-between pt-1 text-xs">
+                                        <span className="text-slate-600">
+                                            Nurse: <strong className="text-slate-900">{latestShift?.staff?.name || 'Unassigned'}</strong>
+                                        </span>
+                                        <span className="font-black text-emerald-700">
+                                            Fee {formatCurrency(b.billing?.office_charge || 0)}
+                                        </span>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    {/* Desktop & Print Table */}
+                    <div className="hidden md:block overflow-x-auto print:block print:overflow-visible">
                         <table className="w-full text-left text-xs">
                             <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
                                 <tr>

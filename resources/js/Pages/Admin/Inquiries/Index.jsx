@@ -85,26 +85,28 @@ export default function InquiriesIndex({ inquiries = [], staffList = [], filters
             <Head title="Website Inquiries - Karuthal Care" />
 
             {/* STATUS FILTER TABS */}
-            <div className="bg-white p-2 rounded-2xl border border-slate-200/80 mb-6 shadow-sm flex flex-wrap gap-1.5">
-                {[
-                    { key: 'all', label: 'All Inquiries' },
-                    { key: 'new', label: 'New / Unattended' },
-                    { key: 'contacted', label: 'Contacted' },
-                    { key: 'converted', label: 'Converted to Duty' },
-                    { key: 'closed', label: 'Closed' },
-                ].map((tab) => (
-                    <button
-                        key={tab.key}
-                        onClick={() => handleFilter(tab.key)}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                            selectedStatus === tab.key
-                                ? 'bg-blue-600 text-white shadow-sm'
-                                : 'text-slate-600 hover:bg-slate-100'
-                        }`}
-                    >
-                        {tab.label}
-                    </button>
-                ))}
+            <div className="bg-white p-1.5 sm:p-2 rounded-2xl border border-slate-200/80 mb-5 sm:mb-6 shadow-sm overflow-x-auto">
+                <div className="flex gap-1.5 min-w-max">
+                    {[
+                        { key: 'all', label: 'All Inquiries' },
+                        { key: 'new', label: 'New / Unattended' },
+                        { key: 'contacted', label: 'Contacted' },
+                        { key: 'converted', label: 'Converted to Duty' },
+                        { key: 'closed', label: 'Closed' },
+                    ].map((tab) => (
+                        <button
+                            key={tab.key}
+                            onClick={() => handleFilter(tab.key)}
+                            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                                selectedStatus === tab.key
+                                    ? 'bg-blue-600 text-white shadow-sm'
+                                    : 'text-slate-600 hover:bg-slate-100'
+                            }`}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
             </div>
 
             {/* INQUIRIES GRID */}
@@ -165,7 +167,7 @@ export default function InquiriesIndex({ inquiries = [], staffList = [], filters
                                     <div className="flex items-center space-x-2">
                                         <a
                                             href={`tel:${inq.phone}`}
-                                            className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-xl text-xs flex items-center justify-center space-x-1.5 transition-colors"
+                                            className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 sm:py-2 rounded-xl text-xs flex items-center justify-center space-x-1.5 transition-colors"
                                         >
                                             <Phone className="w-3.5 h-3.5" />
                                             <span>Call: {inq.phone}</span>
@@ -174,7 +176,7 @@ export default function InquiriesIndex({ inquiries = [], staffList = [], filters
                                             href={`https://wa.me/91${inq.phone}?text=Hello%20${encodeURIComponent(inq.name)},%20this%20is%20Karuthal%20Care%20Home%20Nurse%20Service%20regarding%20your%20inquiry.`}
                                             target="_blank"
                                             rel="noreferrer"
-                                            className="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 p-2 rounded-xl transition-colors"
+                                            className="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-3 py-2.5 sm:p-2 rounded-xl transition-colors flex items-center justify-center"
                                             title="WhatsApp"
                                         >
                                             <MessageSquare className="w-4 h-4" />
@@ -184,7 +186,7 @@ export default function InquiriesIndex({ inquiries = [], staffList = [], filters
                                     {inq.status !== 'converted' && (
                                         <Button
                                             size="sm"
-                                            className="w-full"
+                                            className="w-full h-10 sm:h-9"
                                             onClick={() => openConvertModal(inq)}
                                         >
                                             <ArrowRightCircle className="w-3.5 h-3.5" />
@@ -192,12 +194,12 @@ export default function InquiriesIndex({ inquiries = [], staffList = [], filters
                                         </Button>
                                     )}
 
-                                    <div className="flex items-center justify-between text-[11px] pt-1">
+                                    <div className="flex items-center justify-between text-xs sm:text-[11px] pt-1">
                                         <span className="text-slate-500 font-medium">Status:</span>
                                         <Select
                                             value={inq.status}
                                             onChange={(e) => updateStatus(inq.id, e.target.value)}
-                                            className="w-auto h-7 text-xs font-semibold"
+                                            className="w-auto h-9 sm:h-7 text-xs font-semibold"
                                         >
                                             <option value="new">New</option>
                                             <option value="contacted">Contacted</option>

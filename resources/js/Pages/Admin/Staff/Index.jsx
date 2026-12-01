@@ -95,14 +95,15 @@ export default function StaffIndex({ staffList = [], districts = [], filters = {
             title="Staff & Nurse Registry"
             subtitle="Manage nurses, hospital bystanders, home attendants, districts, and payout history"
             headerActions={
-                <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={() => window.print()}>
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                    <Button variant="outline" size="sm" onClick={() => window.print()} className="hidden sm:inline-flex">
                         <Printer className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">Print</span>
+                        <span>Print</span>
                     </Button>
-                    <Button size="sm" onClick={() => setIsAddOpen(true)}>
+                    <Button size="sm" onClick={() => setIsAddOpen(true)} className="px-2.5 sm:px-3">
                         <UserPlus className="w-4 h-4" />
-                        <span>Add Nurse / Staff</span>
+                        <span className="sm:hidden">Add Staff</span>
+                        <span className="hidden sm:inline">Add Nurse / Staff</span>
                     </Button>
                 </div>
             }
@@ -124,36 +125,36 @@ export default function StaffIndex({ staffList = [], districts = [], filters = {
             </div>
 
             {/* SEARCH & FILTER BAR */}
-            <div className="bg-white p-4 rounded-2xl border border-slate-200/80 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4 print:hidden">
+            <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 mb-5 sm:mb-6 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 print:hidden">
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
                         handleFilter(selectedDistrict, selectedStatus, search);
                     }}
-                    className="flex items-center space-x-2 flex-1 min-w-[240px] max-w-md"
+                    className="flex items-center gap-2 w-full lg:max-w-md"
                 >
-                    <div className="relative w-full">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <div className="relative flex-1">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 sm:top-2.5" />
                         <Input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search nurse by name, phone, district..."
-                            className="pl-9 bg-slate-50 text-xs"
+                            className="pl-9 bg-slate-50 text-sm sm:text-xs"
                         />
                     </div>
-                    <Button type="submit" size="sm" variant="secondary">
+                    <Button type="submit" size="sm" variant="secondary" className="shrink-0">
                         Search
                     </Button>
                 </form>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                     <Select
                         value={selectedDistrict}
                         onChange={(e) => {
                             setSelectedDistrict(e.target.value);
                             handleFilter(e.target.value, selectedStatus, search);
                         }}
-                        className="w-auto text-xs bg-slate-50 font-semibold"
+                        className="sm:w-auto text-xs bg-slate-50 font-semibold"
                     >
                         <option value="all">All Districts ({districts.length})</option>
                         {districts.map((d) => (
@@ -167,12 +168,17 @@ export default function StaffIndex({ staffList = [], districts = [], filters = {
                             setSelectedStatus(e.target.value);
                             handleFilter(selectedDistrict, e.target.value, search);
                         }}
-                        className="w-auto text-xs bg-slate-50 font-semibold"
+                        className="sm:w-auto text-xs bg-slate-50 font-semibold"
                     >
                         <option value="all">All Statuses</option>
                         <option value="active">Active Only</option>
                         <option value="inactive">Inactive Only</option>
                     </Select>
+
+                    <Button variant="outline" size="sm" onClick={() => window.print()} className="col-span-2 sm:hidden">
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Print Directory</span>
+                    </Button>
                 </div>
             </div>
 
@@ -263,11 +269,17 @@ export default function StaffIndex({ staffList = [], districts = [], filters = {
                                     )}
                                 </div>
 
-                                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                                    <Button variant="outline" size="sm" className="flex-1" onClick={() => openViewModal(nurse)}>
+                                <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2">
+                                    <a
+                                        href={`tel:${nurse.phone}`}
+                                        className="inline-flex items-center justify-center gap-1 h-9 sm:h-8 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs transition-colors"
+                                    >
+                                        <Phone className="w-3.5 h-3.5" /> Call
+                                    </a>
+                                    <Button variant="outline" size="sm" className="w-full" onClick={() => openViewModal(nurse)}>
                                         <Eye className="w-3.5 h-3.5" /> History
                                     </Button>
-                                    <Button variant="secondary" size="sm" className="flex-1" onClick={() => openEditModal(nurse)}>
+                                    <Button variant="secondary" size="sm" className="w-full" onClick={() => openEditModal(nurse)}>
                                         <Edit3 className="w-3.5 h-3.5" /> Edit
                                     </Button>
                                 </div>
@@ -410,18 +422,18 @@ export default function StaffIndex({ staffList = [], districts = [], filters = {
             >
                 {selectedStaff && (
                     <div className="space-y-4">
-                        <div className="grid grid-cols-3 gap-3 text-center">
-                            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                                <span className="text-[10px] font-bold text-slate-500 uppercase block">Total Shifts</span>
-                                <span className="text-lg font-black text-slate-900">{selectedStaff.shifts_count ?? 0}</span>
+                        <div className="grid grid-cols-3 gap-2 sm:gap-3 text-center">
+                            <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 border border-slate-200">
+                                <span className="text-[10px] font-bold text-slate-500 uppercase block">Shifts</span>
+                                <span className="text-base sm:text-lg font-black text-slate-900">{selectedStaff.shifts_count ?? 0}</span>
                             </div>
-                            <div className="p-3 rounded-xl bg-purple-50 border border-purple-200">
-                                <span className="text-[10px] font-bold text-purple-600 uppercase block">Total Earned</span>
-                                <span className="text-lg font-black text-purple-800">{formatCurrency(selectedStaff.total_earned)}</span>
+                            <div className="p-2.5 sm:p-3 rounded-xl bg-purple-50 border border-purple-200">
+                                <span className="text-[10px] font-bold text-purple-600 uppercase block">Earned</span>
+                                <span className="text-sm sm:text-lg font-black text-purple-800">{formatCurrency(selectedStaff.total_earned)}</span>
                             </div>
-                            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                            <div className="p-2.5 sm:p-3 rounded-xl bg-emerald-50 border border-emerald-200">
                                 <span className="text-[10px] font-bold text-emerald-600 uppercase block">Paid Out</span>
-                                <span className="text-lg font-black text-emerald-800">{formatCurrency(selectedStaff.total_paid)}</span>
+                                <span className="text-sm sm:text-lg font-black text-emerald-800">{formatCurrency(selectedStaff.total_paid)}</span>
                             </div>
                         </div>
 

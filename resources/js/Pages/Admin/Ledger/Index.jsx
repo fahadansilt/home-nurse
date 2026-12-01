@@ -388,47 +388,47 @@ export default function LedgerIndex({
             <Head title="Duty Ledger - Karuthal Care" />
 
             {/* SUMMARY KPI STRIP */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5 print:hidden">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 mb-4 sm:mb-5 print:hidden">
                 <Card>
-                    <CardContent className="p-3.5">
+                    <CardContent className="p-3 sm:p-3.5">
                         <span className="text-[10px] font-bold text-slate-500 uppercase">Filtered Cases</span>
-                        <p className="text-xl font-black text-slate-900 mt-0.5">{summary.total_bookings ?? bookings.length}</p>
+                        <p className="text-lg sm:text-xl font-black text-slate-900 mt-0.5">{summary.total_bookings ?? bookings.length}</p>
                     </CardContent>
                 </Card>
                 <Card>
-                    <CardContent className="p-3.5">
+                    <CardContent className="p-3 sm:p-3.5">
                         <span className="text-[10px] font-bold text-slate-500 uppercase">Office Charges</span>
-                        <p className="text-xl font-black text-emerald-700 mt-0.5">{formatCurrency(summary.office_charge_total)}</p>
+                        <p className="text-lg sm:text-xl font-black text-emerald-700 mt-0.5">{formatCurrency(summary.office_charge_total)}</p>
                     </CardContent>
                 </Card>
                 <Card>
-                    <CardContent className="p-3.5">
+                    <CardContent className="p-3 sm:p-3.5">
                         <span className="text-[10px] font-bold text-slate-500 uppercase">Customer Billed</span>
-                        <p className="text-xl font-black text-blue-700 mt-0.5">{formatCurrency(summary.customer_billing_total)}</p>
+                        <p className="text-lg sm:text-xl font-black text-blue-700 mt-0.5">{formatCurrency(summary.customer_billing_total)}</p>
                     </CardContent>
                 </Card>
                 <Card>
-                    <CardContent className="p-3.5">
+                    <CardContent className="p-3 sm:p-3.5">
                         <span className="text-[10px] font-bold text-slate-500 uppercase">Customer Due</span>
-                        <p className="text-xl font-black text-amber-600 mt-0.5">{formatCurrency(summary.customer_due_total)}</p>
+                        <p className="text-lg sm:text-xl font-black text-amber-600 mt-0.5">{formatCurrency(summary.customer_due_total)}</p>
                     </CardContent>
                 </Card>
                 <Card>
-                    <CardContent className="p-3.5">
+                    <CardContent className="p-3 sm:p-3.5">
                         <span className="text-[10px] font-bold text-slate-500 uppercase">Staff Salaries</span>
-                        <p className="text-xl font-black text-purple-700 mt-0.5">{formatCurrency(summary.staff_salary_total)}</p>
+                        <p className="text-lg sm:text-xl font-black text-purple-700 mt-0.5">{formatCurrency(summary.staff_salary_total)}</p>
                     </CardContent>
                 </Card>
                 <Card>
-                    <CardContent className="p-3.5">
+                    <CardContent className="p-3 sm:p-3.5">
                         <span className="text-[10px] font-bold text-slate-500 uppercase">Staff Due</span>
-                        <p className="text-xl font-black text-rose-600 mt-0.5">{formatCurrency(summary.staff_due_total)}</p>
+                        <p className="text-lg sm:text-xl font-black text-rose-600 mt-0.5">{formatCurrency(summary.staff_due_total)}</p>
                     </CardContent>
                 </Card>
             </div>
 
             {/* MONTH FILTER TABS */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-2 mb-4 shadow-sm overflow-x-auto print:hidden">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-1.5 sm:p-2 mb-3.5 sm:mb-4 shadow-sm overflow-x-auto print:hidden">
                 <div className="flex space-x-1.5 min-w-max">
                     {months.map((m) => {
                         const isSelected = selectedMonth === m.key;
@@ -439,7 +439,7 @@ export default function LedgerIndex({
                                     setSelectedMonth(m.key);
                                     applyFilters(m.key, selectedType, searchQuery, selectedStatus);
                                 }}
-                                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                                className={`px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                                     isSelected
                                         ? 'bg-blue-600 text-white shadow-sm'
                                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -453,36 +453,36 @@ export default function LedgerIndex({
             </div>
 
             {/* SEARCH & FILTER BAR */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 mb-5 shadow-sm flex flex-wrap items-center justify-between gap-3 print:hidden">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 mb-4 sm:mb-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 print:hidden">
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
                         applyFilters(selectedMonth, selectedType, searchQuery, selectedStatus);
                     }}
-                    className="flex items-center space-x-2 flex-1 min-w-[240px] max-w-md"
+                    className="flex items-center gap-2 w-full lg:max-w-md"
                 >
-                    <div className="relative w-full">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <div className="relative flex-1">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 sm:top-2.5" />
                         <Input
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Search patient, phone, hospital, staff, ward..."
-                            className="pl-9 bg-slate-50 text-xs"
+                            placeholder="Search patient, phone, hospital, staff..."
+                            className="pl-9 bg-slate-50 text-sm sm:text-xs"
                         />
                     </div>
-                    <Button type="submit" size="sm" variant="secondary">
+                    <Button type="submit" size="sm" variant="secondary" className="shrink-0">
                         Search
                     </Button>
                 </form>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                     <Select
                         value={selectedType}
                         onChange={(e) => {
                             setSelectedType(e.target.value);
                             applyFilters(selectedMonth, e.target.value, searchQuery, selectedStatus);
                         }}
-                        className="w-auto text-xs bg-slate-50 font-semibold"
+                        className="sm:w-auto text-xs bg-slate-50 font-semibold"
                     >
                         <option value="all">All Care Types</option>
                         <option value="hospital_duty">Hospital Duty</option>
@@ -497,7 +497,7 @@ export default function LedgerIndex({
                             setSelectedStatus(e.target.value);
                             applyFilters(selectedMonth, selectedType, searchQuery, e.target.value);
                         }}
-                        className="w-auto text-xs bg-slate-50 font-semibold"
+                        className="sm:w-auto text-xs bg-slate-50 font-semibold"
                     >
                         <option value="all">All Statuses</option>
                         <option value="active">Active Only</option>
@@ -505,7 +505,14 @@ export default function LedgerIndex({
                         <option value="cancelled">Cancelled</option>
                     </Select>
 
-                    <Button variant="outline" size="sm" onClick={() => window.print()}>
+                    <a href={exportCsvUrl} className="sm:hidden">
+                        <Button variant="outline" size="sm" className="w-full">
+                            <Download className="w-3.5 h-3.5" />
+                            <span>CSV</span>
+                        </Button>
+                    </a>
+
+                    <Button variant="outline" size="sm" onClick={() => window.print()} className="w-full sm:w-auto">
                         <Printer className="w-3.5 h-3.5" />
                         <span>Print</span>
                     </Button>
@@ -538,8 +545,269 @@ export default function LedgerIndex({
                 </div>
             </div>
 
-            {/* PRIMARY LEDGER TABLE */}
-            <Card className="overflow-hidden print:overflow-visible print:border-0 print:shadow-none print:rounded-none">
+            {/* MOBILE & TABLET DUTY CARDS */}
+            <div className="lg:hidden space-y-3 mb-4 print:hidden">
+                {bookings.length === 0 ? (
+                    <Card>
+                        <CardContent className="py-12 text-center text-sm text-slate-400">
+                            No duty records found for the selected filter. Tap <strong>+ New</strong> to add one.
+                        </CardContent>
+                    </Card>
+                ) : (
+                    bookings.map((b) => {
+                        const primaryContact = b.patient?.contacts?.[0];
+                        const shifts = b.shifts || [];
+                        const latestShift = shifts[shifts.length - 1];
+                        const isExpanded = !!expandedRows[b.id];
+
+                        const billing = b.billing || {};
+                        const officeCharge = Number(billing.office_charge || 0);
+                        const custTotal = Number(billing.total_customer_charge || 0);
+                        const custPaid = Number(billing.customer_paid_total || 0);
+                        const custDue = Math.max(0, custTotal - custPaid);
+                        const staffSalary = Number(billing.total_staff_salary || 0);
+                        const staffPaid = Number(billing.staff_paid_total || 0);
+                        const staffDue = Math.max(0, staffSalary - staffPaid);
+
+                        return (
+                            <Card key={`mobile-${b.id}`} className={`overflow-hidden ${b.status === 'active' ? 'border-emerald-200' : ''}`}>
+                                <CardContent className="p-3.5 space-y-3">
+                                    {/* Top Row: Patient + Status */}
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                <span className="font-extrabold text-base text-slate-900">{b.patient?.name}</span>
+                                                {b.patient?.age && <span className="text-xs text-slate-500">({b.patient.age}y)</span>}
+                                                <span
+                                                    className={`text-[10px] px-1.5 py-0.5 rounded uppercase font-bold ${
+                                                        b.patient?.gender === 'female' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'
+                                                    }`}
+                                                >
+                                                    {b.patient?.gender?.[0] || 'M'}
+                                                </span>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px]">
+                                                <span className="font-mono font-bold text-blue-700">{b.booking_code}</span>
+                                                <span className="text-slate-400">&bull;</span>
+                                                <span className="font-semibold text-slate-600">{formatDate(b.duty_start_date)}</span>
+                                                {b.care_of && (
+                                                    <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[10px]">
+                                                        C/O: {b.care_of}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <Badge variant={b.status === 'active' ? 'success' : b.status === 'completed' ? 'secondary' : 'destructive'}>
+                                            {b.status}
+                                        </Badge>
+                                    </div>
+
+                                    {/* Location & Contact */}
+                                    <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-2.5 space-y-2 text-xs">
+                                        <div className="flex items-start gap-2">
+                                            {b.service_type === 'home_care' ? (
+                                                <Home className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+                                            ) : (
+                                                <Hospital className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
+                                            )}
+                                            <div className="min-w-0 flex-1">
+                                                <p className="font-bold text-slate-900 leading-snug">{b.location_name}</p>
+                                                {b.ward && (
+                                                    <span className="text-[10px] text-indigo-700 font-semibold bg-indigo-50 px-1.5 py-0.5 rounded mt-0.5 inline-block">
+                                                        {b.ward}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        {primaryContact && (
+                                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+                                                <span className="text-slate-600">
+                                                    <strong className="text-slate-800">{primaryContact.name}</strong> ({primaryContact.relationship})
+                                                </span>
+                                                <a
+                                                    href={`tel:${primaryContact.phone}`}
+                                                    className="inline-flex items-center gap-1 font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg text-xs"
+                                                >
+                                                    <Phone className="w-3 h-3" /> {primaryContact.phone}
+                                                </a>
+                                            </div>
+                                        )}
+
+                                        {/* Active Staff & Shift Timing */}
+                                        <div className="pt-1.5 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+                                            <div>
+                                                <span className="text-[10px] uppercase font-bold text-slate-400 block">Assigned Nurse</span>
+                                                {latestShift?.staff ? (
+                                                    <span className="font-bold text-slate-900">
+                                                        {latestShift.staff.name}
+                                                        {latestShift.staff.district ? ` (${latestShift.staff.district})` : ''}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-slate-400 italic">No staff</span>
+                                                )}
+                                            </div>
+                                            <div className="text-right">
+                                                <span className="inline-block rounded-lg bg-white border border-slate-200 px-2 py-0.5 font-bold text-slate-800 text-[11px]">
+                                                    {latestShift?.duty_days_display || `${latestShift?.duty_days_count ?? 1} days`}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        {latestShift && (
+                                            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-600">
+                                                <span><strong>In:</strong> {formatDateTime(latestShift.duty_in_at)}</span>
+                                                <span>
+                                                    <strong>Out:</strong>{' '}
+                                                    {latestShift.duty_out_at ? formatDateTime(latestShift.duty_out_at) : <span className="text-emerald-600 font-bold">Ongoing</span>}
+                                                </span>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Financial Summary Strip */}
+                                    <div className="grid grid-cols-3 gap-2 text-center">
+                                        <div className="rounded-xl bg-emerald-50/80 border border-emerald-100 p-2">
+                                            <span className="text-[10px] font-bold text-emerald-700 uppercase block">Office Fee</span>
+                                            <span className="text-xs font-black text-emerald-800">{formatCurrency(officeCharge)}</span>
+                                        </div>
+                                        <div className="rounded-xl bg-blue-50/70 border border-blue-100 p-2">
+                                            <span className="text-[10px] font-bold text-blue-700 uppercase block">Customer</span>
+                                            <span className="text-xs font-black text-blue-800 block">{formatCurrency(custPaid)}</span>
+                                            <span className={`text-[10px] font-bold ${custDue > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
+                                                {custDue > 0 ? `Due ${formatCurrency(custDue)}` : 'Settled'}
+                                            </span>
+                                        </div>
+                                        <div className="rounded-xl bg-purple-50/70 border border-purple-100 p-2">
+                                            <span className="text-[10px] font-bold text-purple-700 uppercase block">Staff Sal</span>
+                                            <span className="text-xs font-black text-purple-800 block">{formatCurrency(staffSalary)}</span>
+                                            <span className={`text-[10px] font-bold ${staffDue > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                                {staffDue > 0 ? `Due ${formatCurrency(staffDue)}` : `Paid ${formatCurrency(staffPaid)}`}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {/* Mobile Action Toolbar */}
+                                    <div className="grid grid-cols-4 gap-1.5 pt-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => openEditBooking(b)}
+                                            className="flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 font-bold text-xs transition-colors"
+                                        >
+                                            <Edit3 className="w-3.5 h-3.5" /> Edit
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => openAddShift(b)}
+                                            className="flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-700 font-bold text-xs transition-colors"
+                                        >
+                                            <UserPlus className="w-3.5 h-3.5" /> Shift
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => openPayment(b)}
+                                            className="flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 text-emerald-700 font-bold text-xs transition-colors"
+                                        >
+                                            <CreditCard className="w-3.5 h-3.5" /> Pay
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleRow(b.id)}
+                                            className={`flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl font-bold text-xs transition-colors ${
+                                                isExpanded ? 'bg-slate-900 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                            }`}
+                                        >
+                                            <span>{shifts.length > 1 ? `(${shifts.length})` : 'More'}</span>
+                                            {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                                        </button>
+                                    </div>
+
+                                    {/* Mobile Expanded Shifts & Accounting */}
+                                    {isExpanded && (
+                                        <div className="pt-3 mt-1 border-t border-slate-200 space-y-3">
+                                            <div className="space-y-2">
+                                                <div className="flex items-center justify-between">
+                                                    <h4 className="text-xs font-bold text-slate-900 flex items-center">
+                                                        <Layers className="w-3.5 h-3.5 mr-1.5 text-blue-600" />
+                                                        Shift History ({shifts.length})
+                                                    </h4>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openAddShift(b)}
+                                                        className="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg"
+                                                    >
+                                                        + New Shift
+                                                    </button>
+                                                </div>
+                                                <div className="space-y-2">
+                                                    {shifts.map((shift, sIdx) => (
+                                                        <div key={shift.id || sIdx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                                                            <div className="flex items-center justify-between gap-2 font-bold text-slate-900">
+                                                                <span>#{sIdx + 1}: {shift.staff?.name || 'Staff'}</span>
+                                                                <Badge variant={shift.shift_status === 'active' ? 'success' : 'secondary'}>
+                                                                    {shift.duty_days_display || shift.shift_status}
+                                                                </Badge>
+                                                            </div>
+                                                            <p className="text-[11px] text-slate-600">
+                                                                In: {formatDateTime(shift.duty_in_at)} &bull; Out: {shift.duty_out_at ? formatDateTime(shift.duty_out_at) : 'Ongoing'}
+                                                            </p>
+                                                            <div className="pt-1.5 flex items-center justify-between border-t border-slate-200/70">
+                                                                <span className="font-bold text-purple-700">Salary: {formatCurrency(shift.shift_salary)}</span>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => openEditShift(shift)}
+                                                                    className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold text-xs inline-flex items-center gap-1"
+                                                                >
+                                                                    <Edit3 className="w-3 h-3" /> Edit / Close
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-2">
+                                                <div className="flex items-center justify-between">
+                                                    <h4 className="text-xs font-bold text-slate-900 flex items-center">
+                                                        <ReceiptText className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
+                                                        Accounting ({billing.ledger_entries?.length || 0})
+                                                    </h4>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openPayment(b)}
+                                                        className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg"
+                                                    >
+                                                        + Record Entry
+                                                    </button>
+                                                </div>
+                                                <div className="space-y-1.5">
+                                                    {(billing.ledger_entries || []).map((entry) => (
+                                                        <div key={entry.id} className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                                                            <div className="min-w-0 pr-2">
+                                                                <span className="font-bold text-slate-800 block truncate">{entry.entry_type.replaceAll('_', ' ')}</span>
+                                                                <span className="text-[11px] text-slate-500">
+                                                                    {formatDate(entry.transaction_date)} &bull; {entry.payment_method}
+                                                                    {entry.staff ? ` • ${entry.staff.name}` : ''}
+                                                                </span>
+                                                            </div>
+                                                            <span className={`font-black shrink-0 ${entry.flow_type === 'CREDIT' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                                                {entry.flow_type === 'CREDIT' ? '+' : '-'}{formatCurrency(entry.amount)}
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        );
+                    })
+                )}
+            </div>
+
+            {/* PRIMARY LEDGER TABLE (Desktop & Print) */}
+            <Card className="hidden lg:block print:block overflow-hidden print:overflow-visible print:border-0 print:shadow-none print:rounded-none">
                 <div className="overflow-x-auto print:overflow-visible">
                     <table className="w-full text-left border-collapse text-xs print:text-[10px]">
                         <thead className="bg-slate-900 text-white text-[11px] uppercase tracking-wider font-bold print:bg-slate-100 print:text-slate-900 print:border-y-2 print:border-slate-900">
@@ -1114,21 +1382,22 @@ export default function LedgerIndex({
                         <Textarea value={editBookingForm.data.remarks} onChange={(e) => editBookingForm.setData('remarks', e.target.value)} />
                     </div>
 
-                    <div className="flex items-center justify-between pt-2">
+                    <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2">
                         <Button
                             type="button"
                             variant="destructive"
                             size="sm"
+                            className="w-full sm:w-auto"
                             onClick={() => handleDeleteBooking(activeBooking)}
                         >
                             <Trash2 className="w-3.5 h-3.5" />
                             Delete Booking
                         </Button>
-                        <div className="flex gap-2">
-                            <Button type="button" variant="outline" onClick={() => setIsEditBookingOpen(false)}>
+                        <div className="grid grid-cols-2 sm:flex gap-2">
+                            <Button type="button" variant="outline" onClick={() => setIsEditBookingOpen(false)} className="w-full sm:w-auto">
                                 Cancel
                             </Button>
-                            <Button type="submit" disabled={editBookingForm.processing}>
+                            <Button type="submit" disabled={editBookingForm.processing} className="w-full sm:w-auto">
                                 {editBookingForm.processing ? 'Saving...' : 'Update Booking'}
                             </Button>
                         </div>
@@ -1155,7 +1424,7 @@ export default function LedgerIndex({
                         </Select>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <Label>Duty In Date &amp; Time *</Label>
                             <Input type="datetime-local" required value={addShiftForm.data.duty_in_at} onChange={(e) => addShiftForm.setData('duty_in_at', e.target.value)} />
@@ -1188,12 +1457,12 @@ export default function LedgerIndex({
                         </div>
                     </div>
 
-                    <label className="flex items-center space-x-2 text-xs text-slate-700 font-medium">
+                    <label className="flex items-center space-x-2.5 py-1 text-xs text-slate-700 font-medium">
                         <input
                             type="checkbox"
                             checked={addShiftForm.data.close_previous_shift}
                             onChange={(e) => addShiftForm.setData('close_previous_shift', e.target.checked)}
-                            className="rounded border-slate-300 text-blue-600"
+                            className="h-4 w-4 rounded border-slate-300 text-blue-600"
                         />
                         <span>Automatically mark previous active nurse shift as Handed Over</span>
                     </label>
@@ -1224,7 +1493,7 @@ export default function LedgerIndex({
                             )}
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <Label>Nurse *</Label>
                                 <Select value={editShiftForm.data.staff_id} onChange={(e) => editShiftForm.setData('staff_id', e.target.value)}>
@@ -1232,7 +1501,7 @@ export default function LedgerIndex({
                                         <option key={s.id} value={s.id}>{s.name} ({s.district || 'Nurse'})</option>
                                     ))}
                                 </Select>
-                                <p className="text-[10px] text-slate-500 mt-1">
+                                <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
                                     Before: <span className="font-semibold text-slate-700">{activeShift.staff?.name || '-'}</span>
                                 </p>
                             </div>
@@ -1244,13 +1513,13 @@ export default function LedgerIndex({
                                     <option value="completed">Completed</option>
                                     <option value="cancelled">Cancelled</option>
                                 </Select>
-                                <p className="text-[10px] text-slate-500 mt-1">
+                                <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
                                     Before: <span className="font-semibold text-slate-700 capitalize">{activeShift.shift_status}</span>
                                 </p>
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <Label>Duty In *</Label>
                                 <Input
@@ -1259,7 +1528,7 @@ export default function LedgerIndex({
                                     value={editShiftForm.data.duty_in_at}
                                     onChange={(e) => handleEditShiftTimeChange('duty_in_at', e.target.value)}
                                 />
-                                <p className="text-[10px] text-slate-500 mt-1">
+                                <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
                                     Before: <span className="font-semibold text-slate-700">{formatDateTime(activeShift.duty_in_at)}</span>
                                 </p>
                             </div>
@@ -1270,20 +1539,20 @@ export default function LedgerIndex({
                                     value={editShiftForm.data.duty_out_at}
                                     onChange={(e) => handleEditShiftTimeChange('duty_out_at', e.target.value)}
                                 />
-                                <p className="text-[10px] text-slate-500 mt-1">
+                                <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
                                     Before: <span className="font-semibold text-slate-700">{activeShift.duty_out_at ? formatDateTime(activeShift.duty_out_at) : 'Not set (Ongoing)'}</span>
                                 </p>
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
                                 <Label>Days Display</Label>
                                 <Input
                                     value={editShiftForm.data.duty_days_display}
                                     onChange={(e) => editShiftForm.setData('duty_days_display', e.target.value)}
                                 />
-                                <p className="text-[10px] text-slate-500 mt-1">
+                                <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
                                     Before: <span className="font-semibold text-slate-700">{activeShift.duty_days_display || '-'}</span>
                                 </p>
                             </div>
@@ -1295,7 +1564,7 @@ export default function LedgerIndex({
                                     value={editShiftForm.data.duty_days_count}
                                     onChange={(e) => handleEditShiftDaysChange(e.target.value)}
                                 />
-                                <p className="text-[10px] text-slate-500 mt-1">
+                                <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
                                     Before: <span className="font-semibold text-slate-700">{activeShift.duty_days_count ?? '-'}</span>
                                 </p>
                             </div>
@@ -1308,7 +1577,7 @@ export default function LedgerIndex({
                                     onChange={(e) => editShiftForm.setData('shift_salary', e.target.value)}
                                     className="font-bold text-purple-700"
                                 />
-                                <p className="text-[10px] text-slate-500 mt-1">
+                                <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
                                     Before: <span className="font-semibold text-slate-700">{formatCurrency(activeShift.shift_salary)}</span>
                                 </p>
                             </div>
@@ -1317,7 +1586,7 @@ export default function LedgerIndex({
                         <div>
                             <Label>Handover Notes</Label>
                             <Input value={editShiftForm.data.handover_notes} onChange={(e) => editShiftForm.setData('handover_notes', e.target.value)} />
-                            <p className="text-[10px] text-slate-500 mt-1">
+                            <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
                                 Before: <span className="font-semibold text-slate-700">{activeShift.handover_notes || '-'}</span>
                             </p>
                         </div>
@@ -1338,10 +1607,10 @@ export default function LedgerIndex({
                 maxWidth="max-w-md"
             >
                 <form onSubmit={handleRecordPayment} className="space-y-4">
-                    <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+                    <div className="grid grid-cols-2 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
                         <div>
                             <span className="text-slate-500 block">Customer Due</span>
-                            <span className="font-black text-amber-600">{formatCurrency(activeCustDue)}</span>
+                            <span className="font-black text-sm text-amber-600">{formatCurrency(activeCustDue)}</span>
                             {activeCustDue > 0 && (
                                 <button
                                     type="button"
@@ -1353,15 +1622,15 @@ export default function LedgerIndex({
                                             staff_id: '',
                                         });
                                     }}
-                                    className="block text-[10px] font-bold text-blue-600 hover:underline mt-0.5"
+                                    className="mt-1.5 inline-block text-[11px] font-bold text-blue-700 bg-white border border-blue-200 px-2.5 py-1 rounded-lg hover:bg-blue-50"
                                 >
-                                    Fill Customer Due
+                                    Fill Cust Due
                                 </button>
                             )}
                         </div>
                         <div>
                             <span className="text-slate-500 block">Staff Salary Due</span>
-                            <span className="font-black text-purple-700">{formatCurrency(activeStaffDue)}</span>
+                            <span className="font-black text-sm text-purple-700">{formatCurrency(activeStaffDue)}</span>
                             {activeStaffDue > 0 && (
                                 <button
                                     type="button"
@@ -1374,7 +1643,7 @@ export default function LedgerIndex({
                                             staff_id: defaultStaffId,
                                         });
                                     }}
-                                    className="block text-[10px] font-bold text-purple-700 hover:underline mt-0.5"
+                                    className="mt-1.5 inline-block text-[11px] font-bold text-purple-700 bg-white border border-purple-200 px-2.5 py-1 rounded-lg hover:bg-purple-50"
                                 >
                                     Fill Staff Due
                                 </button>

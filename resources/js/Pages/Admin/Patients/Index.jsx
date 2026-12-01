@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
-import { Card } from '@/Components/ui/card';
+import { Card, CardContent } from '@/Components/ui/card';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
 import { Dialog } from '@/Components/ui/dialog';
@@ -109,36 +109,36 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
             </div>
 
             {/* SEARCH & FILTER BAR */}
-            <div className="bg-white p-4 rounded-2xl border border-slate-200/80 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4 print:hidden">
+            <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 mb-5 sm:mb-6 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 print:hidden">
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
                         applyFilter(category, search);
                     }}
-                    className="flex items-center space-x-2 flex-1 min-w-[240px] max-w-md"
+                    className="flex items-center gap-2 w-full lg:max-w-md"
                 >
-                    <div className="relative w-full">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <div className="relative flex-1">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 sm:top-2.5" />
                         <Input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search patient, bystander, phone, address..."
-                            className="pl-9 bg-slate-50 text-xs"
+                            className="pl-9 bg-slate-50 text-sm sm:text-xs"
                         />
                     </div>
-                    <Button type="submit" size="sm" variant="secondary">
+                    <Button type="submit" size="sm" variant="secondary" className="shrink-0">
                         Search
                     </Button>
                 </form>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5">
                     <Select
                         value={category}
                         onChange={(e) => {
                             setCategory(e.target.value);
                             applyFilter(e.target.value, search);
                         }}
-                        className="w-auto text-xs bg-slate-50 font-semibold"
+                        className="flex-1 sm:flex-initial sm:w-auto text-xs bg-slate-50 font-semibold"
                     >
                         <option value="all">All Categories</option>
                         <option value="general_care">General Care</option>
@@ -149,12 +149,92 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
                         <option value="icu_critical">ICU / Critical</option>
                         <option value="physiotherapy_support">Physiotherapy Support</option>
                     </Select>
-                    <Badge variant="secondary">Total: {patients.length}</Badge>
+                    <Badge variant="secondary" className="shrink-0">Total: {patients.length}</Badge>
                 </div>
             </div>
 
-            {/* PATIENTS TABLE */}
-            <Card className="overflow-hidden print:overflow-visible print:border-0 print:shadow-none print:rounded-none">
+            {/* MOBILE PATIENT CARDS */}
+            <div className="md:hidden space-y-3 mb-4 print:hidden">
+                {patients.length === 0 ? (
+                    <Card>
+                        <CardContent className="py-12 text-center text-sm text-slate-400">
+                            No patients match your search.
+                        </CardContent>
+                    </Card>
+                ) : (
+                    patients.map((p) => (
+                        <Card key={`mobile-${p.id}`}>
+                            <CardContent className="p-3.5 space-y-3">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <h4 className="font-extrabold text-slate-900 text-base truncate">{p.name}</h4>
+                                        <p className="text-xs text-slate-500 mt-0.5 capitalize">
+                                            {p.gender || 'Unknown'}{p.age ? ` • ${p.age} yrs` : ''} &bull;{' '}
+                                            <span className="inline-flex items-center">
+                                                <MapPin className="w-3 h-3 mr-0.5 text-rose-500 inline" />
+                                                {p.city_area || 'Ernakulam'}
+                                            </span>
+                                        </p>
+                                    </div>
+                                    <Badge className="shrink-0">{p.category.replaceAll('_', ' ')}</Badge>
+                                </div>
+
+                                {p.medical_notes && (
+                                    <p className="text-xs text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
+                                        {p.medical_notes}
+                                    </p>
+                                )}
+
+                                {(p.contacts || []).length > 0 && (
+                                    <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                                        {p.contacts.map((c) => (
+                                            <div key={c.id} className="flex items-center justify-between gap-2 text-xs">
+                                                <span className="text-slate-700 truncate">
+                                                    <strong>{c.name}</strong> ({c.relationship})
+                                                </span>
+                                                <a
+                                                    href={`tel:${c.phone}`}
+                                                    className="inline-flex items-center gap-1 font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg shrink-0"
+                                                >
+                                                    <Phone className="w-3 h-3" /> {c.phone}
+                                                </a>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+
+                                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                                    <span>Duty Cases</span>
+                                    <span className="font-bold text-indigo-700">{p.bookings?.length ?? 0} bookings</span>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-2">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="w-full"
+                                        onClick={() => {
+                                            setSelectedPatient(p);
+                                            setIsHistoryOpen(true);
+                                        }}
+                                    >
+                                        <Eye className="w-3.5 h-3.5" /> Cases
+                                    </Button>
+                                    <Button variant="secondary" size="sm" className="w-full" onClick={() => openEditModal(p)}>
+                                        <Edit3 className="w-3.5 h-3.5" /> Edit
+                                    </Button>
+                                    <Button variant="outline" size="sm" className="w-full text-blue-700 border-blue-200 bg-blue-50/50" onClick={() => openAddContactModal(p)}>
+                                        <UserPlus className="w-3.5 h-3.5" /> Contact
+                                    </Button>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    ))
+                )}
+            </div>
+
+            {/* PATIENTS TABLE (Desktop & Print) */}
+            <Card className="hidden md:block print:block overflow-hidden print:overflow-visible print:border-0 print:shadow-none print:rounded-none">
                 <div className="overflow-x-auto print:overflow-visible">
                     <table className="w-full text-left text-xs print:text-[10px]">
                         <thead className="bg-slate-900 text-white uppercase text-[11px] font-bold print:bg-slate-100 print:text-slate-900 print:border-y-2 print:border-slate-900">

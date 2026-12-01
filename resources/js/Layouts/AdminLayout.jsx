@@ -124,7 +124,7 @@ export default function AdminLayout({ children, title = 'Admin Portal', subtitle
                                     href={item.href}
                                     onClick={() => setSidebarOpen(false)}
                                     className={cn(
-                                        'flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all',
+                                        'flex items-center justify-between px-3.5 py-3 lg:py-2.5 rounded-xl text-sm font-medium transition-all',
                                         isActive
                                             ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25 font-semibold'
                                             : 'text-slate-300 hover:text-white hover:bg-slate-900'
@@ -184,27 +184,28 @@ export default function AdminLayout({ children, title = 'Admin Portal', subtitle
             {/* MAIN CONTENT AREA */}
             <div className="flex-1 lg:pl-72 print:pl-0 print:block flex flex-col min-h-screen print:min-h-0 min-w-0">
                 {/* TOP HEADER */}
-                <header className="h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 print:hidden">
-                    <div className="flex items-center space-x-3 min-w-0">
+                <header className="h-14 sm:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3 sm:px-8 flex items-center justify-between gap-2 sticky top-0 z-30 print:hidden">
+                    <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
                         <button
                             onClick={() => setSidebarOpen(true)}
-                            className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
+                            className="lg:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:bg-slate-100 active:bg-slate-200 shrink-0"
                             aria-label="Open menu"
                         >
                             <Menu className="w-5 h-5" />
                         </button>
-                        <div className="truncate">
-                            <h1 className="text-lg sm:text-xl font-bold text-slate-900 truncate">{title}</h1>
+                        <div className="min-w-0">
+                            <h1 className="text-base sm:text-xl font-bold text-slate-900 truncate">{title}</h1>
                             {subtitle && <p className="text-xs text-slate-500 hidden sm:block truncate">{subtitle}</p>}
                         </div>
                     </div>
 
-                    <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
+                    <div className="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
                         {headerActions}
                         {openNewBookingModal && (
-                            <Button onClick={openNewBookingModal} size="sm" className="shadow-sm">
-                                <PlusCircle className="w-4 h-4" />
-                                <span>New Duty Booking</span>
+                            <Button onClick={openNewBookingModal} size="sm" className="shadow-sm px-2.5 sm:px-3">
+                                <PlusCircle className="w-4 h-4 shrink-0" />
+                                <span className="sm:hidden">New</span>
+                                <span className="hidden sm:inline">New Duty Booking</span>
                             </Button>
                         )}
                         <Link
@@ -250,7 +251,48 @@ export default function AdminLayout({ children, title = 'Admin Portal', subtitle
                 )}
 
                 {/* PAGE BODY */}
-                <main className="flex-1 p-4 sm:p-8 print:p-0">{children}</main>
+                <main className="flex-1 p-3 sm:p-8 pb-24 lg:pb-8 print:p-0">{children}</main>
+
+                {/* MOBILE BOTTOM QUICK NAVIGATION */}
+                <nav
+                    aria-label="Mobile navigation"
+                    className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.12)] print:hidden"
+                >
+                    <div className="grid grid-cols-5 gap-1 px-1.5 py-1.5">
+                        {[
+                            { label: 'Home', href: '/dashboard', icon: LayoutDashboard },
+                            { label: 'Ledger', href: '/admin/ledger', icon: ClipboardList, count: sidebarCounts?.activeBookings },
+                            { label: 'Cashbook', href: '/admin/accounting', icon: ReceiptText },
+                            { label: 'Staff', href: '/admin/staff', icon: Users },
+                            { label: 'Leads', href: '/admin/inquiries', icon: Inbox, count: sidebarCounts?.newInquiries },
+                        ].map((tab) => {
+                            const Icon = tab.icon;
+                            const active =
+                                currentUrl === tab.href ||
+                                (tab.href !== '/dashboard' && currentUrl.startsWith(tab.href));
+                            return (
+                                <Link
+                                    key={tab.href}
+                                    href={tab.href}
+                                    className={cn(
+                                        'relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-bold transition-colors',
+                                        active
+                                            ? 'text-blue-600 bg-blue-50/90'
+                                            : 'text-slate-500 hover:text-slate-900 active:bg-slate-100'
+                                    )}
+                                >
+                                    <Icon className="w-4 h-4 mb-0.5 shrink-0" />
+                                    <span className="truncate max-w-full">{tab.label}</span>
+                                    {typeof tab.count === 'number' && tab.count > 0 && (
+                                        <span className="absolute top-1 right-2 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center">
+                                            {tab.count > 99 ? '99+' : tab.count}
+                                        </span>
+                                    )}
+                                </Link>
+                            );
+                        })}
+                    </div>
+                </nav>
             </div>
         </div>
     );

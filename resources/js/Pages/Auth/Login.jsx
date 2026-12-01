@@ -223,7 +223,7 @@ export default function Login({ status, canResetPassword }) {
                             </Button>
                         </form>
 
-                        <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                        <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                             <Link href="/" className="inline-flex items-center font-semibold text-slate-700 hover:text-[#176042]">
                                 <ArrowLeft className="w-3.5 h-3.5 mr-1" /> Back to Public Website
                             </Link>
