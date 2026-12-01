@@ -1,0 +1,1454 @@
+import React, { useMemo, useState } from 'react';
+import { Head, router, useForm } from '@inertiajs/react';
+import AdminLayout from '@/Layouts/AdminLayout';
+import { Card, CardContent } from '@/Components/ui/card';
+import { Badge } from '@/Components/ui/badge';
+import { Button } from '@/Components/ui/button';
+import { Dialog } from '@/Components/ui/dialog';
+import { Input, Label, Select, Textarea } from '@/Components/ui/input';
+import { formatCurrency, formatDate, formatDateTime, toInputDate, toInputDateTime } from '@/lib/utils';
+import {
+    Search,
+    Phone,
+    UserPlus,
+    CreditCard,
+    Printer,
+    ChevronDown,
+    ChevronUp,
+    Hospital,
+    Home,
+    Layers,
+    Edit3,
+    Download,
+    Trash2,
+    CheckCircle2,
+    ReceiptText,
+} from 'lucide-react';
+
+function formatMonthLabel(monthKey) {
+    const [y, m] = monthKey.split('-');
+    const date = new Date(Number(y), Number(m) - 1, 1);
+    if (Number.isNaN(date.getTime())) return monthKey;
+    return date.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+}
+
+function parseDaysCountFromDisplay(display) {
+    if (!display) return null;
+    const str = String(display).trim();
+    const mixed = str.match(/(\d+)\s+(\d+)\/(\d+)/);
+    if (mixed && Number(mixed[3]) > 0) {
+        return Number((Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3])).toFixed(2));
+    }
+    const num = str.match(/(\d+(?:\.\d+)?)/);
+    return num ? Number(num[1]) : null;
+}
+
+function formatDaysLabel(days) {
+    const n = Number(days);
+    if (Number.isNaN(n) || n <= 0) return '';
+    return `${n} ${n === 1 ? 'day' : 'days'}`;
+}
+
+function computeElapsedDays(inStr, outStr) {
+    if (!inStr || !outStr) return null;
+    const inDate = new Date(inStr);
+    const outDate = new Date(outStr);
+    if (Number.isNaN(inDate.getTime()) || Number.isNaN(outDate.getTime()) || outDate <= inDate) {
+        return null;
+    }
+    const rawDays = (outDate.getTime() - inDate.getTime()) / (1000 * 60 * 60 * 24);
+    const roundedInt = Math.round(rawDays);
+    if (Math.abs(rawDays - roundedInt) <= 0.03 && roundedInt >= 1) {
+        return roundedInt;
+    }
+    return Math.max(0.1, Math.round(rawDays * 100) / 100);
+}
+
+export default function LedgerIndex({
+    bookings = [],
+    availableMonths = [],
+    filters = {},
+    summary = {},
+    staffList = [],
+    hospitalsList = [],
+}) {
+    const [selectedMonth, setSelectedMonth] = useState(filters.month || 'all');
+    const [searchQuery, setSearchQuery] = useState(filters.search || '');
+    const [selectedType, setSelectedType] = useState(filters.type || 'all');
+    const [selectedStatus, setSelectedStatus] = useState(filters.status || 'all');
+
+    const [expandedRows, setExpandedRows] = useState({});
+    const [isNewBookingOpen, setIsNewBookingOpen] = useState(false);
+    const [isEditBookingOpen, setIsEditBookingOpen] = useState(false);
+    const [isAddShiftOpen, setIsAddShiftOpen] = useState(false);
+    const [isEditShiftOpen, setIsEditShiftOpen] = useState(false);
+    const [isPaymentOpen, setIsPaymentOpen] = useState(false);
+    const [activeBooking, setActiveBooking] = useState(null);
+    const [activeShift, setActiveShift] = useState(null);
+
+    const toggleRow = (id) => {
+        setExpandedRows((prev) => ({ ...prev, [id]: !prev[id] }));
+    };
+
+    const months = useMemo(() => {
+        const defaults = ['2026-11', '2026-10', '2026-09', '2026-08', '2026-07', '2026-06', '2026-05', '2026-04', '2026-03'];
+        const merged = Array.from(new Set([...availableMonths, ...defaults])).sort().reverse();
+        return [{ key: 'all', label: 'All Dates' }, ...merged.map((k) => ({ key: k, label: formatMonthLabel(k) }))];
+    }, [availableMonths]);
+
+    const applyFilters = (newMonth, newType, newSearch, newStatus) => {
+        router.get(
+            '/admin/ledger',
+            {
+                month: newMonth !== undefined ? newMonth : selectedMonth,
+                type: newType !== undefined ? newType : selectedType,
+                search: newSearch !== undefined ? newSearch : searchQuery,
+                status: newStatus !== undefined ? newStatus : selectedStatus,
+            },
+            { preserveState: true }
+        );
+    };
+
+    const exportCsvUrl = `/admin/ledger/export?month=${encodeURIComponent(selectedMonth)}&type=${encodeURIComponent(selectedType)}&search=${encodeURIComponent(searchQuery)}&status=${encodeURIComponent(selectedStatus)}`;
+
+    // 1. NEW BOOKING FORM
+    const newBookingForm = useForm({
+        patient_name: '',
+        patient_gender: 'male',
+        patient_age: '',
+        patient_category: 'general_care',
+        bystander_name: '',
+        bystander_phone: '',
+        bystander_alt_phone: '',
+        relationship: 'bystander',
+        service_type: 'hospital_duty',
+        location_name: 'Government Medical College (GMC)',
+        hospital_id: hospitalsList[0]?.id || '',
+        ward: '',
+        care_of: '',
+        duty_start_date: new Date().toISOString().split('T')[0],
+        duty_end_date: '',
+        package_duration_days: '28',
+        staff_id: staffList[0]?.id || '',
+        duty_in_time: '09:00',
+        duty_days_display: '28 days',
+        duty_days_count: '28',
+        shift_salary: '23000',
+        office_charge: '2000',
+        total_customer_charge: '25000',
+        customer_advance_paid: '2000',
+        staff_advance_paid: '0',
+        remarks: '',
+    });
+
+    // 2. EDIT BOOKING FORM
+    const editBookingForm = useForm({
+        patient_name: '',
+        patient_gender: 'male',
+        patient_age: '',
+        bystander_name: '',
+        bystander_phone: '',
+        bystander_alt_phone: '',
+        service_type: 'hospital_duty',
+        location_name: '',
+        hospital_id: '',
+        ward: '',
+        care_of: '',
+        duty_start_date: '',
+        duty_end_date: '',
+        status: 'active',
+        total_customer_charge: '0',
+        office_charge: '0',
+        remarks: '',
+    });
+
+    // 3. ADD SHIFT HANDOVER FORM
+    const addShiftForm = useForm({
+        staff_id: staffList[0]?.id || '',
+        duty_in_at: toInputDateTime(new Date()),
+        duty_out_at: '',
+        duty_days_display: '7 days',
+        duty_days_count: '7',
+        shift_salary: '7000',
+        staff_advance_paid: '0',
+        handover_notes: 'Shift handover',
+        close_previous_shift: true,
+    });
+
+    // 4. EDIT / COMPLETE SHIFT FORM
+    const editShiftForm = useForm({
+        staff_id: '',
+        duty_in_at: '',
+        duty_out_at: '',
+        duty_days_display: '',
+        duty_days_count: '1',
+        shift_salary: '0',
+        shift_status: 'active',
+        handover_notes: '',
+    });
+
+    // 5. RECORD PAYMENT FORM
+    const paymentForm = useForm({
+        entry_type: 'CUSTOMER_PAYMENT',
+        amount: '',
+        payment_method: 'CASH',
+        transaction_date: new Date().toISOString().split('T')[0],
+        staff_id: '',
+        reference_note: '',
+    });
+
+    const handleCreateBooking = (e) => {
+        e.preventDefault();
+        newBookingForm.post('/admin/ledger/bookings', {
+            onSuccess: () => {
+                setIsNewBookingOpen(false);
+                newBookingForm.reset();
+            },
+        });
+    };
+
+    const openEditBooking = (booking) => {
+        const contact = booking.patient?.contacts?.[0];
+        setActiveBooking(booking);
+        editBookingForm.setData({
+            patient_name: booking.patient?.name || '',
+            patient_gender: booking.patient?.gender || 'male',
+            patient_age: booking.patient?.age || '',
+            bystander_name: contact?.name || '',
+            bystander_phone: contact?.phone || '',
+            bystander_alt_phone: contact?.alternate_phone || '',
+            service_type: booking.service_type || 'hospital_duty',
+            location_name: booking.location_name || '',
+            hospital_id: booking.hospital_id || '',
+            ward: booking.ward || '',
+            care_of: booking.care_of || '',
+            duty_start_date: toInputDate(booking.duty_start_date),
+            duty_end_date: toInputDate(booking.duty_end_date),
+            status: booking.status || 'active',
+            total_customer_charge: String(booking.billing?.total_customer_charge ?? 0),
+            office_charge: String(booking.billing?.office_charge ?? 0),
+            remarks: booking.remarks || '',
+        });
+        setIsEditBookingOpen(true);
+    };
+
+    const handleUpdateBooking = (e) => {
+        e.preventDefault();
+        if (!activeBooking) return;
+        editBookingForm.put(`/admin/ledger/bookings/${activeBooking.id}`, {
+            onSuccess: () => setIsEditBookingOpen(false),
+        });
+    };
+
+    const handleDeleteBooking = (booking) => {
+        if (!window.confirm(`Are you sure you want to delete booking ${booking.booking_code} for ${booking.patient?.name}?`)) {
+            return;
+        }
+        router.delete(`/admin/ledger/bookings/${booking.id}`, {
+            onSuccess: () => setIsEditBookingOpen(false),
+        });
+    };
+
+    const openAddShift = (booking) => {
+        setActiveBooking(booking);
+        addShiftForm.setData({
+            staff_id: staffList[0]?.id || '',
+            duty_in_at: toInputDateTime(new Date()),
+            duty_out_at: '',
+            duty_days_display: '7 days',
+            duty_days_count: '7',
+            shift_salary: '7000',
+            staff_advance_paid: '0',
+            handover_notes: 'Shift handover',
+            close_previous_shift: true,
+        });
+        setIsAddShiftOpen(true);
+    };
+
+    const handleAddShift = (e) => {
+        e.preventDefault();
+        if (!activeBooking) return;
+        addShiftForm.post(`/admin/ledger/bookings/${activeBooking.id}/shifts`, {
+            onSuccess: () => setIsAddShiftOpen(false),
+        });
+    };
+
+    const openEditShift = (shift) => {
+        setActiveShift(shift);
+        editShiftForm.setData({
+            staff_id: String(shift.staff_id || ''),
+            duty_in_at: toInputDateTime(shift.duty_in_at),
+            duty_out_at: toInputDateTime(shift.duty_out_at),
+            duty_days_display: shift.duty_days_display || '',
+            duty_days_count: String(shift.duty_days_count ?? 1),
+            shift_salary: String(shift.shift_salary ?? 0),
+            shift_status: shift.shift_status || 'active',
+            handover_notes: shift.handover_notes || '',
+        });
+        setIsEditShiftOpen(true);
+    };
+
+    const handleUpdateShift = (e) => {
+        e.preventDefault();
+        if (!activeShift) return;
+        editShiftForm.put(`/admin/ledger/shifts/${activeShift.id}`, {
+            onSuccess: () => setIsEditShiftOpen(false),
+        });
+    };
+
+    const originalShiftDays = activeShift
+        ? Number(activeShift.duty_days_count) > 0
+            ? Number(activeShift.duty_days_count)
+            : parseDaysCountFromDisplay(activeShift.duty_days_display) || 1
+        : 1;
+    const originalShiftSalary = activeShift ? Number(activeShift.shift_salary || 0) : 0;
+    const originalDailyRate = originalShiftDays > 0 ? originalShiftSalary / originalShiftDays : 0;
+
+    const handleEditShiftTimeChange = (field, value) => {
+        const nextIn = field === 'duty_in_at' ? value : editShiftForm.data.duty_in_at;
+        const nextOut = field === 'duty_out_at' ? value : editShiftForm.data.duty_out_at;
+        const elapsedDays = computeElapsedDays(nextIn, nextOut);
+
+        if (elapsedDays !== null) {
+            const updates = {
+                ...editShiftForm.data,
+                [field]: value,
+                duty_days_count: String(elapsedDays),
+                duty_days_display: formatDaysLabel(elapsedDays),
+            };
+            if (originalDailyRate > 0) {
+                updates.shift_salary = String(Math.round(elapsedDays * originalDailyRate));
+            }
+            editShiftForm.setData(updates);
+        } else {
+            editShiftForm.setData(field, value);
+        }
+    };
+
+    const handleEditShiftDaysChange = (value) => {
+        const numDays = Number(value);
+        if (!Number.isNaN(numDays) && numDays > 0) {
+            const updates = {
+                ...editShiftForm.data,
+                duty_days_count: value,
+                duty_days_display: formatDaysLabel(numDays),
+            };
+            if (originalDailyRate > 0) {
+                updates.shift_salary = String(Math.round(numDays * originalDailyRate));
+            }
+            editShiftForm.setData(updates);
+        } else {
+            editShiftForm.setData('duty_days_count', value);
+        }
+    };
+
+    const openPayment = (booking) => {
+        setActiveBooking(booking);
+        const custDue = Math.max(0, Number(booking.billing?.total_customer_charge || 0) - Number(booking.billing?.customer_paid_total || 0));
+        paymentForm.setData({
+            entry_type: 'CUSTOMER_PAYMENT',
+            amount: custDue > 0 ? String(custDue) : '',
+            payment_method: 'CASH',
+            transaction_date: new Date().toISOString().split('T')[0],
+            staff_id: '',
+            reference_note: '',
+        });
+        setIsPaymentOpen(true);
+    };
+
+    const handleRecordPayment = (e) => {
+        e.preventDefault();
+        if (!activeBooking) return;
+        paymentForm.post(`/admin/ledger/bookings/${activeBooking.id}/payments`, {
+            onSuccess: () => setIsPaymentOpen(false),
+        });
+    };
+
+    const activeCustDue = activeBooking
+        ? Math.max(0, Number(activeBooking.billing?.total_customer_charge || 0) - Number(activeBooking.billing?.customer_paid_total || 0))
+        : 0;
+    const activeStaffDue = activeBooking
+        ? Math.max(0, Number(activeBooking.billing?.total_staff_salary || 0) - Number(activeBooking.billing?.staff_paid_total || 0))
+        : 0;
+
+    return (
+        <AdminLayout
+            title="Duty & Booking Ledger"
+            subtitle="Complete register of hospital bystanders, home care packages, staff shift handovers & accounting"
+            openNewBookingModal={() => setIsNewBookingOpen(true)}
+            headerActions={
+                <a href={exportCsvUrl} className="hidden sm:inline-flex">
+                    <Button variant="outline" size="sm">
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Export CSV</span>
+                    </Button>
+                </a>
+            }
+        >
+            <Head title="Duty Ledger - Karuthal Care" />
+
+            {/* SUMMARY KPI STRIP */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5 print:hidden">
+                <Card>
+                    <CardContent className="p-3.5">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase">Filtered Cases</span>
+                        <p className="text-xl font-black text-slate-900 mt-0.5">{summary.total_bookings ?? bookings.length}</p>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardContent className="p-3.5">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase">Office Charges</span>
+                        <p className="text-xl font-black text-emerald-700 mt-0.5">{formatCurrency(summary.office_charge_total)}</p>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardContent className="p-3.5">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase">Customer Billed</span>
+                        <p className="text-xl font-black text-blue-700 mt-0.5">{formatCurrency(summary.customer_billing_total)}</p>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardContent className="p-3.5">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase">Customer Due</span>
+                        <p className="text-xl font-black text-amber-600 mt-0.5">{formatCurrency(summary.customer_due_total)}</p>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardContent className="p-3.5">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase">Staff Salaries</span>
+                        <p className="text-xl font-black text-purple-700 mt-0.5">{formatCurrency(summary.staff_salary_total)}</p>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardContent className="p-3.5">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase">Staff Due</span>
+                        <p className="text-xl font-black text-rose-600 mt-0.5">{formatCurrency(summary.staff_due_total)}</p>
+                    </CardContent>
+                </Card>
+            </div>
+
+            {/* MONTH FILTER TABS */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-2 mb-4 shadow-sm overflow-x-auto print:hidden">
+                <div className="flex space-x-1.5 min-w-max">
+                    {months.map((m) => {
+                        const isSelected = selectedMonth === m.key;
+                        return (
+                            <button
+                                key={m.key}
+                                onClick={() => {
+                                    setSelectedMonth(m.key);
+                                    applyFilters(m.key, selectedType, searchQuery, selectedStatus);
+                                }}
+                                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                                    isSelected
+                                        ? 'bg-blue-600 text-white shadow-sm'
+                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                                }`}
+                            >
+                                {m.label}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {/* SEARCH & FILTER BAR */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 mb-5 shadow-sm flex flex-wrap items-center justify-between gap-3 print:hidden">
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        applyFilters(selectedMonth, selectedType, searchQuery, selectedStatus);
+                    }}
+                    className="flex items-center space-x-2 flex-1 min-w-[240px] max-w-md"
+                >
+                    <div className="relative w-full">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                        <Input
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Search patient, phone, hospital, staff, ward..."
+                            className="pl-9 bg-slate-50 text-xs"
+                        />
+                    </div>
+                    <Button type="submit" size="sm" variant="secondary">
+                        Search
+                    </Button>
+                </form>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <Select
+                        value={selectedType}
+                        onChange={(e) => {
+                            setSelectedType(e.target.value);
+                            applyFilters(selectedMonth, e.target.value, searchQuery, selectedStatus);
+                        }}
+                        className="w-auto text-xs bg-slate-50 font-semibold"
+                    >
+                        <option value="all">All Care Types</option>
+                        <option value="hospital_duty">Hospital Duty</option>
+                        <option value="home_care">Home Care</option>
+                        <option value="delivery_care">Delivery Care</option>
+                        <option value="ambulance">Ambulance</option>
+                    </Select>
+
+                    <Select
+                        value={selectedStatus}
+                        onChange={(e) => {
+                            setSelectedStatus(e.target.value);
+                            applyFilters(selectedMonth, selectedType, searchQuery, e.target.value);
+                        }}
+                        className="w-auto text-xs bg-slate-50 font-semibold"
+                    >
+                        <option value="all">All Statuses</option>
+                        <option value="active">Active Only</option>
+                        <option value="completed">Completed Only</option>
+                        <option value="cancelled">Cancelled</option>
+                    </Select>
+
+                    <Button variant="outline" size="sm" onClick={() => window.print()}>
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Print</span>
+                    </Button>
+                </div>
+            </div>
+
+            {/* PRINT HEADER */}
+            <div className="hidden print:block mb-4 border-b-2 border-slate-900 pb-3">
+                <div className="flex items-start justify-between">
+                    <div>
+                        <h2 className="text-xl font-black text-slate-900">KARUTHAL CARE HOME NURSE SERVICE</h2>
+                        <p className="text-[11px] text-slate-700">Near Kalamassery Medical College, Ernakulam &bull; Ph: 9747406384</p>
+                    </div>
+                    <div className="text-right text-[11px]">
+                        <p className="font-bold uppercase tracking-wider text-slate-900">
+                            DUTY REGISTER &amp; ACCOUNTING LEDGER
+                        </p>
+                        <p className="text-slate-600">
+                            Period: {selectedMonth === 'all' ? 'All Months' : formatMonthLabel(selectedMonth)} &bull; Printed: {new Date().toLocaleDateString('en-IN')}
+                        </p>
+                    </div>
+                </div>
+                <div className="grid grid-cols-6 gap-2 mt-3 pt-2 border-t border-slate-300 text-[10px]">
+                    <div><span className="text-slate-500 block">Total Cases</span><strong>{summary.total_bookings ?? bookings.length}</strong></div>
+                    <div><span className="text-slate-500 block">Office Fees</span><strong>{formatCurrency(summary.office_charge_total)}</strong></div>
+                    <div><span className="text-slate-500 block">Cust. Billed</span><strong>{formatCurrency(summary.customer_billing_total)}</strong></div>
+                    <div><span className="text-slate-500 block">Cust. Due</span><strong>{formatCurrency(summary.customer_due_total)}</strong></div>
+                    <div><span className="text-slate-500 block">Staff Salaries</span><strong>{formatCurrency(summary.staff_salary_total)}</strong></div>
+                    <div><span className="text-slate-500 block">Staff Due</span><strong>{formatCurrency(summary.staff_due_total)}</strong></div>
+                </div>
+            </div>
+
+            {/* PRIMARY LEDGER TABLE */}
+            <Card className="overflow-hidden print:overflow-visible print:border-0 print:shadow-none print:rounded-none">
+                <div className="overflow-x-auto print:overflow-visible">
+                    <table className="w-full text-left border-collapse text-xs print:text-[10px]">
+                        <thead className="bg-slate-900 text-white text-[11px] uppercase tracking-wider font-bold print:bg-slate-100 print:text-slate-900 print:border-y-2 print:border-slate-900">
+                            <tr>
+                                <th className="py-3.5 px-3 print:py-2 print:px-2">Date / Code</th>
+                                <th className="py-3.5 px-3 print:py-2 print:px-2">Hospital / Home &amp; Ward</th>
+                                <th className="py-3.5 px-3 print:py-2 print:px-2">Patient &amp; Bystander</th>
+                                <th className="py-3.5 px-3 print:py-2 print:px-2">Assigned Staff</th>
+                                <th className="py-3.5 px-3 print:py-2 print:px-2">Duty In / Out</th>
+                                <th className="py-3.5 px-3 print:py-2 print:px-2 text-center">Days</th>
+                                <th className="py-3.5 px-3 print:py-2 print:px-2 text-right">Office Fee</th>
+                                <th className="py-3.5 px-3 print:py-2 print:px-2 text-right">Customer (Paid/Due)</th>
+                                <th className="py-3.5 px-3 print:py-2 print:px-2 text-right">Staff (Paid/Due)</th>
+                                <th className="py-3.5 px-3 text-center print:hidden">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                            {bookings.length === 0 ? (
+                                <tr>
+                                    <td colSpan="10" className="py-14 text-center text-slate-400">
+                                        No duty records found for the selected filter. Click <strong>New Duty Booking</strong> to add one.
+                                    </td>
+                                </tr>
+                            ) : (
+                                bookings.map((b) => {
+                                    const primaryContact = b.patient?.contacts?.[0];
+                                    const shifts = b.shifts || [];
+                                    const latestShift = shifts[shifts.length - 1];
+                                    const isExpanded = !!expandedRows[b.id];
+
+                                    const billing = b.billing || {};
+                                    const officeCharge = Number(billing.office_charge || 0);
+                                    const custTotal = Number(billing.total_customer_charge || 0);
+                                    const custPaid = Number(billing.customer_paid_total || 0);
+                                    const custDue = Math.max(0, custTotal - custPaid);
+                                    const staffSalary = Number(billing.total_staff_salary || 0);
+                                    const staffPaid = Number(billing.staff_paid_total || 0);
+                                    const staffDue = Math.max(0, staffSalary - staffPaid);
+
+                                    return (
+                                        <React.Fragment key={b.id}>
+                                            <tr className={`hover:bg-blue-50/40 transition-colors ${b.status === 'active' ? 'bg-emerald-50/20' : ''}`}>
+                                                {/* Date & Code */}
+                                                <td className="py-3 px-3 align-top whitespace-nowrap">
+                                                    <span className="font-bold text-slate-900 block">{formatDate(b.duty_start_date)}</span>
+                                                    <span className="text-[10px] text-blue-700 font-mono block">{b.booking_code}</span>
+                                                    <div className="mt-1 flex items-center gap-1">
+                                                        <Badge variant={b.status === 'active' ? 'success' : b.status === 'completed' ? 'secondary' : 'destructive'}>
+                                                            {b.status}
+                                                        </Badge>
+                                                        {b.care_of && (
+                                                            <span className="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                                                                C/O: {b.care_of}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </td>
+
+                                                {/* Hospital / Home & Ward */}
+                                                <td className="py-3 px-3 align-top">
+                                                    <div className="flex items-start space-x-1.5">
+                                                        {b.service_type === 'home_care' ? (
+                                                            <Home className="w-3.5 h-3.5 text-amber-600 mt-0.5 shrink-0" />
+                                                        ) : (
+                                                            <Hospital className="w-3.5 h-3.5 text-blue-600 mt-0.5 shrink-0" />
+                                                        )}
+                                                        <div>
+                                                            <p className="font-bold text-slate-900 leading-tight">{b.location_name}</p>
+                                                            {b.ward && (
+                                                                <span className="text-[10px] text-indigo-700 font-semibold bg-indigo-50 px-1.5 py-0.5 rounded mt-1 inline-block">
+                                                                    {b.ward}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </td>
+
+                                                {/* Patient & Bystander Contacts */}
+                                                <td className="py-3 px-3 align-top">
+                                                    <div className="flex items-center space-x-1.5">
+                                                        <span className="font-extrabold text-slate-900">{b.patient?.name}</span>
+                                                        {b.patient?.age && <span className="text-[10px] text-slate-500">({b.patient.age}y)</span>}
+                                                        <span
+                                                            className={`text-[9px] px-1 rounded uppercase font-bold ${
+                                                                b.patient?.gender === 'female'
+                                                                    ? 'bg-rose-100 text-rose-700'
+                                                                    : 'bg-blue-100 text-blue-700'
+                                                            }`}
+                                                        >
+                                                            {b.patient?.gender?.[0] || 'M'}
+                                                        </span>
+                                                    </div>
+                                                    {primaryContact && (
+                                                        <div className="mt-1 text-[11px] text-slate-600">
+                                                            <span>{primaryContact.name} ({primaryContact.relationship}): </span>
+                                                            <a
+                                                                href={`tel:${primaryContact.phone}`}
+                                                                className="font-bold text-blue-600 hover:underline inline-flex items-center"
+                                                            >
+                                                                <Phone className="w-2.5 h-2.5 mr-0.5" /> {primaryContact.phone}
+                                                            </a>
+                                                            {primaryContact.alternate_phone && (
+                                                                <span className="block text-[10px] text-slate-400">Alt: {primaryContact.alternate_phone}</span>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </td>
+
+                                                {/* Assigned Staff */}
+                                                <td className="py-3 px-3 align-top">
+                                                    {latestShift?.staff ? (
+                                                        <div>
+                                                            <p className="font-bold text-slate-900">{latestShift.staff.name}</p>
+                                                            <p className="text-[10px] text-slate-500">
+                                                                {latestShift.staff.district || 'Staff'} &bull; {latestShift.staff.phone}
+                                                            </p>
+                                                            {shifts.length > 1 && (
+                                                                <button
+                                                                    onClick={() => toggleRow(b.id)}
+                                                                    className="mt-1 text-[10px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center print:hidden"
+                                                                >
+                                                                    <span>+{shifts.length - 1} previous shifts</span>
+                                                                    {isExpanded ? <ChevronUp className="w-3 h-3 ml-0.5" /> : <ChevronDown className="w-3 h-3 ml-0.5" />}
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    ) : (
+                                                        <span className="text-slate-400 italic">No staff</span>
+                                                    )}
+                                                </td>
+
+                                                {/* Duty In / Out */}
+                                                <td className="py-3 px-3 align-top text-[11px] whitespace-nowrap">
+                                                    {latestShift ? (
+                                                        <div>
+                                                            <p className="text-slate-700">
+                                                                <strong>In:</strong> {formatDateTime(latestShift.duty_in_at)}
+                                                            </p>
+                                                            <p className="text-slate-600">
+                                                                <strong>Out:</strong> {latestShift.duty_out_at ? formatDateTime(latestShift.duty_out_at) : <span className="text-emerald-600 font-bold">Ongoing</span>}
+                                                            </p>
+                                                        </div>
+                                                    ) : (
+                                                        <span className="text-slate-400">-</span>
+                                                    )}
+                                                </td>
+
+                                                {/* Days */}
+                                                <td className="py-3 px-3 align-top text-center font-bold text-slate-800 whitespace-nowrap">
+                                                    {latestShift?.duty_days_display || `${latestShift?.duty_days_count ?? 1} days`}
+                                                </td>
+
+                                                {/* Office Fee */}
+                                                <td className="py-3 px-3 align-top text-right font-black text-emerald-700 whitespace-nowrap">
+                                                    {formatCurrency(officeCharge)}
+                                                </td>
+
+                                                {/* Customer Paid / Due */}
+                                                <td className="py-3 px-3 align-top text-right whitespace-nowrap">
+                                                    <span className="font-bold text-blue-700 block">{formatCurrency(custPaid)}</span>
+                                                    {custDue > 0 ? (
+                                                        <span className="text-[10px] font-bold text-amber-600 block">Due {formatCurrency(custDue)}</span>
+                                                    ) : (
+                                                        <span className="text-[10px] font-semibold text-emerald-600 block">Settled</span>
+                                                    )}
+                                                </td>
+
+                                                {/* Staff Paid / Due */}
+                                                <td className="py-3 px-3 align-top text-right whitespace-nowrap">
+                                                    <span className="font-bold text-purple-700 block">{formatCurrency(staffSalary)}</span>
+                                                    {staffDue > 0 ? (
+                                                        <span className="text-[10px] font-bold text-rose-600 block">Due {formatCurrency(staffDue)}</span>
+                                                    ) : (
+                                                        <span className="text-[10px] font-semibold text-emerald-600 block">Paid {formatCurrency(staffPaid)}</span>
+                                                    )}
+                                                </td>
+
+                                                {/* Actions */}
+                                                <td className="py-3 px-3 align-top text-center print:hidden">
+                                                    <div className="flex items-center justify-center gap-1">
+                                                        <button
+                                                            onClick={() => openEditBooking(b)}
+                                                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                                                            title="Edit Booking / Change Status"
+                                                        >
+                                                            <Edit3 className="w-3.5 h-3.5" />
+                                                        </button>
+                                                        <button
+                                                            onClick={() => openAddShift(b)}
+                                                            className="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px] flex items-center"
+                                                            title="Add Staff Shift Handover"
+                                                        >
+                                                            <UserPlus className="w-3 h-3 mr-0.5" /> Shift
+                                                        </button>
+                                                        <button
+                                                            onClick={() => openPayment(b)}
+                                                            className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[10px] flex items-center"
+                                                            title="Record Payment / Salary Payout"
+                                                        >
+                                                            <CreditCard className="w-3 h-3 mr-0.5" /> Pay
+                                                        </button>
+                                                        <button
+                                                            onClick={() => toggleRow(b.id)}
+                                                            className="p-1 rounded-lg hover:bg-slate-100 text-slate-500"
+                                                            title="View Shifts & Ledger Details"
+                                                        >
+                                                            {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+
+                                            {/* EXPANDED DETAILS: SHIFTS TIMELINE & LEDGER ENTRIES */}
+                                            {isExpanded && (
+                                                <tr className="bg-slate-50/90 border-b-2 border-slate-200">
+                                                    <td colSpan="10" className="p-4">
+                                                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                                                            {/* Shifts */}
+                                                            <div className="lg:col-span-7 bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+                                                                <div className="flex items-center justify-between border-b pb-2">
+                                                                    <h4 className="text-xs font-bold text-slate-900 flex items-center">
+                                                                        <Layers className="w-3.5 h-3.5 mr-1.5 text-blue-600" />
+                                                                        Shift Handover History ({shifts.length})
+                                                                    </h4>
+                                                                    <button
+                                                                        onClick={() => openAddShift(b)}
+                                                                        className="text-xs font-bold text-blue-600 hover:underline"
+                                                                    >
+                                                                        + Assign Replacement Nurse
+                                                                    </button>
+                                                                </div>
+                                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                                    {shifts.map((shift, sIdx) => (
+                                                                        <div key={shift.id || sIdx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                                                                            <div className="flex items-center justify-between font-bold text-slate-900">
+                                                                                <span>#{sIdx + 1}: {shift.staff?.name || 'Staff'}</span>
+                                                                                <Badge variant={shift.shift_status === 'active' ? 'success' : 'secondary'}>
+                                                                                    {shift.duty_days_display || shift.shift_status}
+                                                                                </Badge>
+                                                                            </div>
+                                                                            <p className="text-[11px] text-slate-500">{shift.staff?.district || 'District'} &bull; {shift.staff?.phone}</p>
+                                                                            <p className="text-[10px] text-slate-600">In: {formatDateTime(shift.duty_in_at)}</p>
+                                                                            <p className="text-[10px] text-slate-600">Out: {shift.duty_out_at ? formatDateTime(shift.duty_out_at) : 'Ongoing'}</p>
+                                                                            <div className="pt-1.5 flex items-center justify-between border-t border-slate-200/70">
+                                                                                <span className="font-bold text-purple-700">Salary: {formatCurrency(shift.shift_salary)}</span>
+                                                                                <button
+                                                                                    onClick={() => openEditShift(shift)}
+                                                                                    className="text-[10px] font-bold text-blue-600 hover:underline flex items-center"
+                                                                                >
+                                                                                    <Edit3 className="w-3 h-3 mr-0.5" /> Edit / Close
+                                                                                </button>
+                                                                            </div>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+
+                                                            {/* Ledger Entries */}
+                                                            <div className="lg:col-span-5 bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+                                                                <div className="flex items-center justify-between border-b pb-2">
+                                                                    <h4 className="text-xs font-bold text-slate-900 flex items-center">
+                                                                        <ReceiptText className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
+                                                                        Accounting Entries ({billing.ledger_entries?.length || 0})
+                                                                    </h4>
+                                                                    <button
+                                                                        onClick={() => openPayment(b)}
+                                                                        className="text-xs font-bold text-emerald-600 hover:underline"
+                                                                    >
+                                                                        + Record Entry
+                                                                    </button>
+                                                                </div>
+                                                                <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                                                                    {(billing.ledger_entries || []).map((entry) => (
+                                                                        <div key={entry.id} className="flex items-center justify-between text-[11px] p-2 rounded-lg bg-slate-50 border border-slate-100">
+                                                                            <div>
+                                                                                <span className="font-bold text-slate-800 block">{entry.entry_type.replaceAll('_', ' ')}</span>
+                                                                                <span className="text-[10px] text-slate-500">
+                                                                                    {formatDate(entry.transaction_date)} &bull; {entry.payment_method}
+                                                                                    {entry.staff ? ` • ${entry.staff.name}` : ''}
+                                                                                </span>
+                                                                            </div>
+                                                                            <span className={`font-black ${entry.flow_type === 'CREDIT' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                                                                {entry.flow_type === 'CREDIT' ? '+' : '-'}{formatCurrency(entry.amount)}
+                                                                            </span>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </React.Fragment>
+                                    );
+                                })
+                            )}
+                        </tbody>
+                        {bookings.length > 0 && (
+                            <tfoot className="hidden print:table-footer-group border-t-2 border-slate-900 bg-slate-100 font-bold text-[10px]">
+                                <tr>
+                                    <td colSpan="6" className="py-2 px-2 text-right uppercase">
+                                        Register Totals ({bookings.length} Cases):
+                                    </td>
+                                    <td className="py-2 px-2 text-right">{formatCurrency(summary.office_charge_total)}</td>
+                                    <td className="py-2 px-2 text-right">
+                                        Paid: {formatCurrency(summary.customer_paid_total)} / Due: {formatCurrency(summary.customer_due_total)}
+                                    </td>
+                                    <td className="py-2 px-2 text-right">
+                                        Sal: {formatCurrency(summary.staff_salary_total)} / Due: {formatCurrency(summary.staff_due_total)}
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        )}
+                    </table>
+                </div>
+            </Card>
+
+            {/* MODAL: NEW DUTY BOOKING */}
+            <Dialog
+                open={isNewBookingOpen}
+                onClose={() => setIsNewBookingOpen(false)}
+                title="Create New Duty Booking"
+                description="Register patient, bystander contact, nurse shift, and office package charges."
+                maxWidth="max-w-2xl"
+            >
+                <form onSubmit={handleCreateBooking} className="space-y-4">
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">1. Patient Details</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <Label>Patient Name *</Label>
+                                <Input required value={newBookingForm.data.patient_name} onChange={(e) => newBookingForm.setData('patient_name', e.target.value)} placeholder="Patient Full Name" />
+                            </div>
+                            <div>
+                                <Label>Gender *</Label>
+                                <Select value={newBookingForm.data.patient_gender} onChange={(e) => newBookingForm.setData('patient_gender', e.target.value)}>
+                                    <option value="male">Male</option>
+                                    <option value="female">Female</option>
+                                    <option value="other">Other</option>
+                                </Select>
+                            </div>
+                            <div>
+                                <Label>Age</Label>
+                                <Input type="number" value={newBookingForm.data.patient_age} onChange={(e) => newBookingForm.setData('patient_age', e.target.value)} placeholder="Age (years)" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">2. Bystander / Customer Contacts</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <Label>Bystander Name *</Label>
+                                <Input required value={newBookingForm.data.bystander_name} onChange={(e) => newBookingForm.setData('bystander_name', e.target.value)} placeholder="Primary contact" />
+                            </div>
+                            <div>
+                                <Label>Mobile Number *</Label>
+                                <Input type="tel" required value={newBookingForm.data.bystander_phone} onChange={(e) => newBookingForm.setData('bystander_phone', e.target.value)} placeholder="10 digits" />
+                            </div>
+                            <div>
+                                <Label>Alternate Phone</Label>
+                                <Input type="tel" value={newBookingForm.data.bystander_alt_phone} onChange={(e) => newBookingForm.setData('bystander_alt_phone', e.target.value)} placeholder="Secondary phone" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">3. Location &amp; Duty Details</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <Label>Care Type *</Label>
+                                <Select value={newBookingForm.data.service_type} onChange={(e) => newBookingForm.setData('service_type', e.target.value)}>
+                                    <option value="hospital_duty">Hospital Duty</option>
+                                    <option value="home_care">Home Care</option>
+                                    <option value="delivery_care">Delivery Care</option>
+                                    <option value="ambulance">Ambulance Service</option>
+                                </Select>
+                            </div>
+                            <div>
+                                <Label>Hospital / Address *</Label>
+                                <Input required value={newBookingForm.data.location_name} onChange={(e) => newBookingForm.setData('location_name', e.target.value)} placeholder="GMC Kalamassery / Home Vyttila" />
+                            </div>
+                            <div>
+                                <Label>Ward / Room</Label>
+                                <Input value={newBookingForm.data.ward} onChange={(e) => newBookingForm.setData('ward', e.target.value)} placeholder="ICU, B Ward, Bed-ridden" />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <Label>C/O (Referrer)</Label>
+                                <Input value={newBookingForm.data.care_of} onChange={(e) => newBookingForm.setData('care_of', e.target.value)} placeholder="e.g. manu f ward" />
+                            </div>
+                            <div>
+                                <Label>Start Date *</Label>
+                                <Input type="date" required value={newBookingForm.data.duty_start_date} onChange={(e) => newBookingForm.setData('duty_start_date', e.target.value)} />
+                            </div>
+                            <div>
+                                <Label>Duty In Time</Label>
+                                <Input type="time" value={newBookingForm.data.duty_in_time} onChange={(e) => newBookingForm.setData('duty_in_time', e.target.value)} />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">4. Nurse Assignment &amp; Accounting</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <Label>Assign Staff Nurse *</Label>
+                                <Select value={newBookingForm.data.staff_id} onChange={(e) => newBookingForm.setData('staff_id', e.target.value)}>
+                                    {staffList.map((s) => (
+                                        <option key={s.id} value={s.id}>
+                                            {s.name} ({s.district || 'Nurse'}) - {s.phone}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </div>
+                            <div>
+                                <Label>Duty Duration Display</Label>
+                                <Input
+                                    value={newBookingForm.data.duty_days_display}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        const parsed = parseDaysCountFromDisplay(val);
+                                        newBookingForm.setData({
+                                            ...newBookingForm.data,
+                                            duty_days_display: val,
+                                            duty_days_count: parsed !== null ? String(parsed) : newBookingForm.data.duty_days_count,
+                                        });
+                                    }}
+                                    placeholder="e.g. 28 days, 8 1/5 days"
+                                />
+                            </div>
+                            <div>
+                                <Label>Days Count (Basis)</Label>
+                                <Input
+                                    type="number"
+                                    step="0.1"
+                                    min="0.1"
+                                    value={newBookingForm.data.duty_days_count}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        const n = Number(val);
+                                        newBookingForm.setData({
+                                            ...newBookingForm.data,
+                                            duty_days_count: val,
+                                            duty_days_display: !Number.isNaN(n) && n > 0 ? formatDaysLabel(n) : newBookingForm.data.duty_days_display,
+                                        });
+                                    }}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                            <div>
+                                <Label>Total Bill (₹) *</Label>
+                                <Input type="number" required value={newBookingForm.data.total_customer_charge} onChange={(e) => newBookingForm.setData('total_customer_charge', e.target.value)} className="font-bold" />
+                            </div>
+                            <div>
+                                <Label>Office Fee (₹) *</Label>
+                                <Input type="number" required value={newBookingForm.data.office_charge} onChange={(e) => newBookingForm.setData('office_charge', e.target.value)} className="font-bold text-emerald-700" />
+                            </div>
+                            <div>
+                                <Label>Cust. Adv (₹)</Label>
+                                <Input type="number" value={newBookingForm.data.customer_advance_paid} onChange={(e) => newBookingForm.setData('customer_advance_paid', e.target.value)} className="font-bold text-blue-700" />
+                            </div>
+                            <div>
+                                <Label>Staff Sal (₹) *</Label>
+                                <Input type="number" required value={newBookingForm.data.shift_salary} onChange={(e) => newBookingForm.setData('shift_salary', e.target.value)} className="font-bold text-purple-700" />
+                            </div>
+                            <div>
+                                <Label>Staff Adv (₹)</Label>
+                                <Input type="number" value={newBookingForm.data.staff_advance_paid} onChange={(e) => newBookingForm.setData('staff_advance_paid', e.target.value)} />
+                            </div>
+                        </div>
+                    </div>
+
+                    <Button type="submit" disabled={newBookingForm.processing} className="w-full h-10">
+                        {newBookingForm.processing ? 'Saving...' : 'Save & Record in Ledger'}
+                    </Button>
+                </form>
+            </Dialog>
+
+            {/* MODAL: EDIT BOOKING */}
+            <Dialog
+                open={isEditBookingOpen && !!activeBooking}
+                onClose={() => setIsEditBookingOpen(false)}
+                title={`Edit Booking ${activeBooking?.booking_code || ''}`}
+                description="Update patient details, ward, contract billing, or mark duty as completed."
+                maxWidth="max-w-2xl"
+            >
+                <form onSubmit={handleUpdateBooking} className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <Label>Patient Name *</Label>
+                            <Input required value={editBookingForm.data.patient_name} onChange={(e) => editBookingForm.setData('patient_name', e.target.value)} />
+                        </div>
+                        <div>
+                            <Label>Gender *</Label>
+                            <Select value={editBookingForm.data.patient_gender} onChange={(e) => editBookingForm.setData('patient_gender', e.target.value)}>
+                                <option value="male">Male</option>
+                                <option value="female">Female</option>
+                                <option value="other">Other</option>
+                            </Select>
+                        </div>
+                        <div>
+                            <Label>Age</Label>
+                            <Input type="number" value={editBookingForm.data.patient_age} onChange={(e) => editBookingForm.setData('patient_age', e.target.value)} />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <Label>Bystander Name *</Label>
+                            <Input required value={editBookingForm.data.bystander_name} onChange={(e) => editBookingForm.setData('bystander_name', e.target.value)} />
+                        </div>
+                        <div>
+                            <Label>Primary Phone *</Label>
+                            <Input required value={editBookingForm.data.bystander_phone} onChange={(e) => editBookingForm.setData('bystander_phone', e.target.value)} />
+                        </div>
+                        <div>
+                            <Label>Alternate Phone</Label>
+                            <Input value={editBookingForm.data.bystander_alt_phone} onChange={(e) => editBookingForm.setData('bystander_alt_phone', e.target.value)} />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <Label>Care Type *</Label>
+                            <Select value={editBookingForm.data.service_type} onChange={(e) => editBookingForm.setData('service_type', e.target.value)}>
+                                <option value="hospital_duty">Hospital Duty</option>
+                                <option value="home_care">Home Care</option>
+                                <option value="delivery_care">Delivery Care</option>
+                                <option value="ambulance">Ambulance</option>
+                            </Select>
+                        </div>
+                        <div>
+                            <Label>Location / Hospital *</Label>
+                            <Input required value={editBookingForm.data.location_name} onChange={(e) => editBookingForm.setData('location_name', e.target.value)} />
+                        </div>
+                        <div>
+                            <Label>Ward / Room</Label>
+                            <Input value={editBookingForm.data.ward} onChange={(e) => editBookingForm.setData('ward', e.target.value)} />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <div>
+                            <Label>Status *</Label>
+                            <Select value={editBookingForm.data.status} onChange={(e) => editBookingForm.setData('status', e.target.value)}>
+                                <option value="active">Active</option>
+                                <option value="completed">Completed</option>
+                                <option value="cancelled">Cancelled</option>
+                            </Select>
+                        </div>
+                        <div>
+                            <Label>Start Date *</Label>
+                            <Input type="date" required value={editBookingForm.data.duty_start_date} onChange={(e) => editBookingForm.setData('duty_start_date', e.target.value)} />
+                        </div>
+                        <div>
+                            <Label>Total Bill (₹) *</Label>
+                            <Input type="number" required value={editBookingForm.data.total_customer_charge} onChange={(e) => editBookingForm.setData('total_customer_charge', e.target.value)} />
+                        </div>
+                        <div>
+                            <Label>Office Fee (₹) *</Label>
+                            <Input type="number" required value={editBookingForm.data.office_charge} onChange={(e) => editBookingForm.setData('office_charge', e.target.value)} />
+                        </div>
+                    </div>
+
+                    <div>
+                        <Label>Remarks</Label>
+                        <Textarea value={editBookingForm.data.remarks} onChange={(e) => editBookingForm.setData('remarks', e.target.value)} />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2">
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => handleDeleteBooking(activeBooking)}
+                        >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Delete Booking
+                        </Button>
+                        <div className="flex gap-2">
+                            <Button type="button" variant="outline" onClick={() => setIsEditBookingOpen(false)}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={editBookingForm.processing}>
+                                {editBookingForm.processing ? 'Saving...' : 'Update Booking'}
+                            </Button>
+                        </div>
+                    </div>
+                </form>
+            </Dialog>
+
+            {/* MODAL: ADD SHIFT HANDOVER */}
+            <Dialog
+                open={isAddShiftOpen && !!activeBooking}
+                onClose={() => setIsAddShiftOpen(false)}
+                title="Add Staff Shift Handover"
+                description={`Assign replacement nurse for ${activeBooking?.patient?.name} (${activeBooking?.location_name}).`}
+            >
+                <form onSubmit={handleAddShift} className="space-y-4">
+                    <div>
+                        <Label>Select Replacement Nurse *</Label>
+                        <Select value={addShiftForm.data.staff_id} onChange={(e) => addShiftForm.setData('staff_id', e.target.value)}>
+                            {staffList.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                    {s.name} ({s.district || 'Nurse'}) - {s.phone}
+                                </option>
+                            ))}
+                        </Select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <Label>Duty In Date &amp; Time *</Label>
+                            <Input type="datetime-local" required value={addShiftForm.data.duty_in_at} onChange={(e) => addShiftForm.setData('duty_in_at', e.target.value)} />
+                        </div>
+                        <div>
+                            <Label>Duty Out Date &amp; Time</Label>
+                            <Input type="datetime-local" value={addShiftForm.data.duty_out_at} onChange={(e) => addShiftForm.setData('duty_out_at', e.target.value)} />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <Label>Duty Days Display</Label>
+                            <Input value={addShiftForm.data.duty_days_display} onChange={(e) => addShiftForm.setData('duty_days_display', e.target.value)} placeholder="e.g. 15 days, 8 1/5 days" />
+                        </div>
+                        <div>
+                            <Label>Days Count (decimal)</Label>
+                            <Input type="number" step="0.1" value={addShiftForm.data.duty_days_count} onChange={(e) => addShiftForm.setData('duty_days_count', e.target.value)} />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <Label>Staff Shift Salary (₹) *</Label>
+                            <Input type="number" required value={addShiftForm.data.shift_salary} onChange={(e) => addShiftForm.setData('shift_salary', e.target.value)} className="font-bold text-purple-700" />
+                        </div>
+                        <div>
+                            <Label>Advance Cash (₹)</Label>
+                            <Input type="number" value={addShiftForm.data.staff_advance_paid} onChange={(e) => addShiftForm.setData('staff_advance_paid', e.target.value)} />
+                        </div>
+                    </div>
+
+                    <label className="flex items-center space-x-2 text-xs text-slate-700 font-medium">
+                        <input
+                            type="checkbox"
+                            checked={addShiftForm.data.close_previous_shift}
+                            onChange={(e) => addShiftForm.setData('close_previous_shift', e.target.checked)}
+                            className="rounded border-slate-300 text-blue-600"
+                        />
+                        <span>Automatically mark previous active nurse shift as Handed Over</span>
+                    </label>
+
+                    <Button type="submit" disabled={addShiftForm.processing} className="w-full">
+                        {addShiftForm.processing ? 'Saving...' : 'Add Handover Shift'}
+                    </Button>
+                </form>
+            </Dialog>
+
+            {/* MODAL: EDIT / CLOSE SHIFT */}
+            <Dialog
+                open={isEditShiftOpen && !!activeShift}
+                onClose={() => setIsEditShiftOpen(false)}
+                title="Update / Complete Staff Shift"
+                description="Changing Duty In or Out automatically recalculates Days Count and Shift Salary from the original rate."
+            >
+                {activeShift && (
+                    <form onSubmit={handleUpdateShift} className="space-y-4">
+                        <div className="rounded-xl bg-blue-50/80 border border-blue-200 px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-blue-900">
+                                Created Basis: {originalShiftDays} {originalShiftDays === 1 ? 'day' : 'days'} &bull; {formatCurrency(originalShiftSalary)}
+                            </span>
+                            {originalDailyRate > 0 && (
+                                <span className="font-bold text-blue-700">
+                                    Rate: {formatCurrency(Math.round(originalDailyRate))}/day
+                                </span>
+                            )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                            <div>
+                                <Label>Nurse *</Label>
+                                <Select value={editShiftForm.data.staff_id} onChange={(e) => editShiftForm.setData('staff_id', e.target.value)}>
+                                    {staffList.map((s) => (
+                                        <option key={s.id} value={s.id}>{s.name} ({s.district || 'Nurse'})</option>
+                                    ))}
+                                </Select>
+                                <p className="text-[10px] text-slate-500 mt-1">
+                                    Before: <span className="font-semibold text-slate-700">{activeShift.staff?.name || '-'}</span>
+                                </p>
+                            </div>
+                            <div>
+                                <Label>Shift Status *</Label>
+                                <Select value={editShiftForm.data.shift_status} onChange={(e) => editShiftForm.setData('shift_status', e.target.value)}>
+                                    <option value="active">Active</option>
+                                    <option value="handed_over">Handed Over</option>
+                                    <option value="completed">Completed</option>
+                                    <option value="cancelled">Cancelled</option>
+                                </Select>
+                                <p className="text-[10px] text-slate-500 mt-1">
+                                    Before: <span className="font-semibold text-slate-700 capitalize">{activeShift.shift_status}</span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                            <div>
+                                <Label>Duty In *</Label>
+                                <Input
+                                    type="datetime-local"
+                                    required
+                                    value={editShiftForm.data.duty_in_at}
+                                    onChange={(e) => handleEditShiftTimeChange('duty_in_at', e.target.value)}
+                                />
+                                <p className="text-[10px] text-slate-500 mt-1">
+                                    Before: <span className="font-semibold text-slate-700">{formatDateTime(activeShift.duty_in_at)}</span>
+                                </p>
+                            </div>
+                            <div>
+                                <Label>Duty Out</Label>
+                                <Input
+                                    type="datetime-local"
+                                    value={editShiftForm.data.duty_out_at}
+                                    onChange={(e) => handleEditShiftTimeChange('duty_out_at', e.target.value)}
+                                />
+                                <p className="text-[10px] text-slate-500 mt-1">
+                                    Before: <span className="font-semibold text-slate-700">{activeShift.duty_out_at ? formatDateTime(activeShift.duty_out_at) : 'Not set (Ongoing)'}</span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-3">
+                            <div>
+                                <Label>Days Display</Label>
+                                <Input
+                                    value={editShiftForm.data.duty_days_display}
+                                    onChange={(e) => editShiftForm.setData('duty_days_display', e.target.value)}
+                                />
+                                <p className="text-[10px] text-slate-500 mt-1">
+                                    Before: <span className="font-semibold text-slate-700">{activeShift.duty_days_display || '-'}</span>
+                                </p>
+                            </div>
+                            <div>
+                                <Label>Days Count</Label>
+                                <Input
+                                    type="number"
+                                    step="0.01"
+                                    value={editShiftForm.data.duty_days_count}
+                                    onChange={(e) => handleEditShiftDaysChange(e.target.value)}
+                                />
+                                <p className="text-[10px] text-slate-500 mt-1">
+                                    Before: <span className="font-semibold text-slate-700">{activeShift.duty_days_count ?? '-'}</span>
+                                </p>
+                            </div>
+                            <div>
+                                <Label>Shift Salary (₹) *</Label>
+                                <Input
+                                    type="number"
+                                    required
+                                    value={editShiftForm.data.shift_salary}
+                                    onChange={(e) => editShiftForm.setData('shift_salary', e.target.value)}
+                                    className="font-bold text-purple-700"
+                                />
+                                <p className="text-[10px] text-slate-500 mt-1">
+                                    Before: <span className="font-semibold text-slate-700">{formatCurrency(activeShift.shift_salary)}</span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <Label>Handover Notes</Label>
+                            <Input value={editShiftForm.data.handover_notes} onChange={(e) => editShiftForm.setData('handover_notes', e.target.value)} />
+                            <p className="text-[10px] text-slate-500 mt-1">
+                                Before: <span className="font-semibold text-slate-700">{activeShift.handover_notes || '-'}</span>
+                            </p>
+                        </div>
+
+                        <Button type="submit" disabled={editShiftForm.processing} className="w-full">
+                            {editShiftForm.processing ? 'Updating...' : 'Save Shift Changes'}
+                        </Button>
+                    </form>
+                )}
+            </Dialog>
+
+            {/* MODAL: RECORD PAYMENT */}
+            <Dialog
+                open={isPaymentOpen && !!activeBooking}
+                onClose={() => setIsPaymentOpen(false)}
+                title="Record Accounting Entry"
+                description={`Case: ${activeBooking?.booking_code} • ${activeBooking?.patient?.name}`}
+                maxWidth="max-w-md"
+            >
+                <form onSubmit={handleRecordPayment} className="space-y-4">
+                    <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+                        <div>
+                            <span className="text-slate-500 block">Customer Due</span>
+                            <span className="font-black text-amber-600">{formatCurrency(activeCustDue)}</span>
+                            {activeCustDue > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        paymentForm.setData({
+                                            ...paymentForm.data,
+                                            entry_type: 'CUSTOMER_PAYMENT',
+                                            amount: String(activeCustDue),
+                                            staff_id: '',
+                                        });
+                                    }}
+                                    className="block text-[10px] font-bold text-blue-600 hover:underline mt-0.5"
+                                >
+                                    Fill Customer Due
+                                </button>
+                            )}
+                        </div>
+                        <div>
+                            <span className="text-slate-500 block">Staff Salary Due</span>
+                            <span className="font-black text-purple-700">{formatCurrency(activeStaffDue)}</span>
+                            {activeStaffDue > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const defaultStaffId = activeBooking?.shifts?.[activeBooking.shifts.length - 1]?.staff_id || '';
+                                        paymentForm.setData({
+                                            ...paymentForm.data,
+                                            entry_type: 'STAFF_SALARY_PAYOUT',
+                                            amount: String(activeStaffDue),
+                                            staff_id: defaultStaffId,
+                                        });
+                                    }}
+                                    className="block text-[10px] font-bold text-purple-700 hover:underline mt-0.5"
+                                >
+                                    Fill Staff Due
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    <div>
+                        <Label>Transaction Type *</Label>
+                        <Select
+                            value={paymentForm.data.entry_type}
+                            onChange={(e) => {
+                                const nextType = e.target.value;
+                                const isStaff = nextType.startsWith('STAFF') || nextType === 'FOOD_ALLOWANCE';
+                                const defaultStaffId = activeBooking?.shifts?.[activeBooking.shifts.length - 1]?.staff_id || '';
+                                paymentForm.setData({
+                                    ...paymentForm.data,
+                                    entry_type: nextType,
+                                    staff_id: isStaff ? (paymentForm.data.staff_id || defaultStaffId) : '',
+                                });
+                            }}
+                            className="font-semibold"
+                        >
+                            <option value="CUSTOMER_PAYMENT">Customer Balance Payment (Inflow +)</option>
+                            <option value="CUSTOMER_ADVANCE">Customer Advance Payment (Inflow +)</option>
+                            <option value="STAFF_ADVANCE">Staff Advance Cash (Outflow -)</option>
+                            <option value="STAFF_SALARY_PAYOUT">Staff Salary Settlement / Closed (Outflow -)</option>
+                            <option value="FOOD_ALLOWANCE">Food Allowance (Outflow -)</option>
+                        </Select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <Label>Amount (₹) *</Label>
+                            <Input type="number" required min="1" value={paymentForm.data.amount} onChange={(e) => paymentForm.setData('amount', e.target.value)} className="font-extrabold" placeholder="Rupees" />
+                        </div>
+                        <div>
+                            <Label>Payment Method *</Label>
+                            <Select value={paymentForm.data.payment_method} onChange={(e) => paymentForm.setData('payment_method', e.target.value)}>
+                                <option value="CASH">Cash</option>
+                                <option value="GPAY">Google Pay (GPay)</option>
+                                <option value="BANK_TRANSFER">Bank Transfer / NEFT</option>
+                                <option value="OTHER">Other</option>
+                            </Select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <Label>Transaction Date *</Label>
+                        <Input type="date" required value={paymentForm.data.transaction_date} onChange={(e) => paymentForm.setData('transaction_date', e.target.value)} />
+                    </div>
+
+                    {(paymentForm.data.entry_type.startsWith('STAFF') || paymentForm.data.entry_type === 'FOOD_ALLOWANCE') && (
+                        <div>
+                            <Label>Select Staff Member</Label>
+                            <Select value={paymentForm.data.staff_id} onChange={(e) => paymentForm.setData('staff_id', e.target.value)}>
+                                <option value="">Choose Staff...</option>
+                                {staffList.map((s) => (
+                                    <option key={s.id} value={s.id}>{s.name} ({s.district || 'Nurse'})</option>
+                                ))}
+                            </Select>
+                        </div>
+                    )}
+
+                    <div>
+                        <Label>Note / Reference</Label>
+                        <Input value={paymentForm.data.reference_note} onChange={(e) => paymentForm.setData('reference_note', e.target.value)} placeholder="e.g. GPay 8943795689, Full settlement" />
+                    </div>
+
+                    <Button type="submit" variant="success" disabled={paymentForm.processing} className="w-full">
+                        {paymentForm.processing ? 'Recording...' : 'Record Transaction'}
+                    </Button>
+                </form>
+            </Dialog>
+        </AdminLayout>
+    );
+}

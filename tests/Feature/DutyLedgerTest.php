@@ -1,0 +1,315 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\DutyShift;
+use App\Models\Hospital;
+use App\Models\Patient;
+use App\Models\ServiceBooking;
+use App\Models\ServiceInquiry;
+use App\Models\Staff;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class DutyLedgerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guest_cannot_access_admin_pages(): void
+    {
+        $this->get('/dashboard')->assertRedirect('/login');
+        $this->get('/admin/ledger')->assertRedirect('/login');
+        $this->get('/admin/accounting')->assertRedirect('/login');
+        $this->get('/admin/staff')->assertRedirect('/login');
+        $this->get('/admin/patients')->assertRedirect('/login');
+        $this->get('/admin/inquiries')->assertRedirect('/login');
+        $this->get('/admin/guide')->assertRedirect('/login');
+    }
+
+    public function test_admin_can_view_all_admin_pages(): void
+    {
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)->get('/dashboard')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/ledger')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/accounting')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/staff')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/patients')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/inquiries')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/guide')->assertStatus(200);
+    }
+
+    public function test_admin_can_create_update_handover_pay_and_delete_booking(): void
+    {
+        $admin = User::factory()->create();
+        $staff1 = Staff::create([
+            'name' => 'Mini Ekm',
+            'phone' => '7306568347',
+            'district' => 'Ernakulam',
+            'role_type' => 'staff_nurse',
+            'is_active' => true,
+        ]);
+        $staff2 = Staff::create([
+            'name' => 'Sreeja Thrissur',
+            'phone' => '9037773612',
+            'district' => 'Thrissur',
+            'role_type' => 'staff_nurse',
+            'is_active' => true,
+        ]);
+        $hospital = Hospital::create([
+            'name' => 'GMC Kalamassery',
+            'type' => 'hospital',
+            'area' => 'Kalamassery',
+        ]);
+
+        // 1. Create booking
+        $this->actingAs($admin)->post('/admin/ledger/bookings', [
+            'patient_name' => 'John Doe',
+            'patient_gender' => 'male',
+            'patient_age' => 65,
+            'patient_category' => 'general_care',
+            'bystander_name' => 'Jane Doe',
+            'bystander_phone' => '9847111222',
+            'relationship' => 'wife',
+            'service_type' => 'hospital_duty',
+            'location_name' => 'GMC Kalamassery',
+            'hospital_id' => $hospital->id,
+            'ward' => 'ICU',
+            'care_of' => 'Dr. Paul',
+            'duty_start_date' => '2026-03-18',
+            'package_duration_days' => 28,
+            'staff_id' => $staff1->id,
+            'duty_in_time' => '09:00',
+            'duty_days_display' => '10 days',
+            'duty_days_count' => 10,
+            'shift_salary' => 10000,
+            'office_charge' => 2000,
+            'total_customer_charge' => 20000,
+            'customer_advance_paid' => 5000,
+            'staff_advance_paid' => 1000,
+        ])->assertRedirect('/admin/ledger');
+
+        $booking = ServiceBooking::firstOrFail();
+        $this->assertEquals('KC-2026-03-01', $booking->booking_code);
+        $this->assertDatabaseHas('patients', ['name' => 'John Doe']);
+        $this->assertDatabaseHas('billing_accounts', [
+            'service_booking_id' => $booking->id,
+            'office_charge' => 2000,
+            'customer_paid_total' => 5000,
+            'total_staff_salary' => 10000,
+            'staff_paid_total' => 1000,
+        ]);
+
+        // 2. Update booking
+        $this->actingAs($admin)->put("/admin/ledger/bookings/{$booking->id}", [
+            'patient_name' => 'John Doe Updated',
+            'patient_gender' => 'male',
+            'patient_age' => 66,
+            'bystander_name' => 'Jane Doe',
+            'bystander_phone' => '9847111222',
+            'service_type' => 'hospital_duty',
+            'location_name' => 'GMC Kalamassery',
+            'ward' => 'B Ward',
+            'duty_start_date' => '2026-03-18',
+            'status' => 'active',
+            'total_customer_charge' => 22000,
+            'office_charge' => 2500,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('patients', ['name' => 'John Doe Updated', 'age' => 66]);
+        $this->assertDatabaseHas('service_bookings', ['id' => $booking->id, 'ward' => 'B Ward']);
+
+        // 3. Add handover shift (auto closes previous active shift)
+        $this->actingAs($admin)->post("/admin/ledger/bookings/{$booking->id}/shifts", [
+            'staff_id' => $staff2->id,
+            'duty_in_at' => '2026-03-28 09:00:00',
+            'duty_days_display' => '10 days',
+            'duty_days_count' => 10,
+            'shift_salary' => 9500,
+            'staff_advance_paid' => 500,
+            'close_previous_shift' => true,
+        ])->assertRedirect();
+
+        $firstShift = DutyShift::where('service_booking_id', $booking->id)->where('staff_id', $staff1->id)->firstOrFail();
+        $secondShift = DutyShift::where('service_booking_id', $booking->id)->where('staff_id', $staff2->id)->firstOrFail();
+        $this->assertEquals('handed_over', $firstShift->shift_status);
+        $this->assertDatabaseHas('billing_accounts', [
+            'service_booking_id' => $booking->id,
+            'total_staff_salary' => 19500,
+            'staff_paid_total' => 1500,
+        ]);
+
+        // 4. Update/complete second shift
+        $this->actingAs($admin)->put("/admin/ledger/shifts/{$secondShift->id}", [
+            'staff_id' => $staff2->id,
+            'duty_in_at' => '2026-03-28 09:00:00',
+            'duty_out_at' => '2026-04-07 09:00:00',
+            'duty_days_display' => '10 days',
+            'duty_days_count' => 10,
+            'shift_salary' => 10000,
+            'shift_status' => 'completed',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('billing_accounts', [
+            'service_booking_id' => $booking->id,
+            'total_staff_salary' => 20000,
+        ]);
+
+        // 5. Record customer balance & staff salary payout & food allowance
+        $this->actingAs($admin)->post("/admin/ledger/bookings/{$booking->id}/payments", [
+            'entry_type' => 'CUSTOMER_PAYMENT',
+            'amount' => 17000,
+            'payment_method' => 'GPAY',
+            'transaction_date' => '2026-04-07',
+            'staff_id' => $staff2->id,
+            'reference_note' => 'Final GPay settlement',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('accounting_ledger_entries', [
+            'service_booking_id' => $booking->id,
+            'entry_type' => 'CUSTOMER_PAYMENT',
+            'amount' => 17000,
+            'staff_id' => null,
+        ]);
+
+        $this->actingAs($admin)->post("/admin/ledger/bookings/{$booking->id}/payments", [
+            'entry_type' => 'STAFF_SALARY_PAYOUT',
+            'amount' => 18500,
+            'payment_method' => 'CASH',
+            'transaction_date' => '2026-04-07',
+            'staff_id' => $staff2->id,
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post("/admin/ledger/bookings/{$booking->id}/payments", [
+            'entry_type' => 'FOOD_ALLOWANCE',
+            'amount' => 500,
+            'payment_method' => 'CASH',
+            'transaction_date' => '2026-04-07',
+            'staff_id' => $staff2->id,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('billing_accounts', [
+            'service_booking_id' => $booking->id,
+            'customer_paid_total' => 22000,
+            'staff_paid_total' => 20000,
+            'food_amount' => 500,
+            'billing_status' => 'fully_settled',
+        ]);
+
+        // 6. Export CSV routes
+        $this->actingAs($admin)->get('/admin/ledger/export')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/accounting/export')->assertStatus(200);
+
+        // 7. Delete booking
+        $this->actingAs($admin)->delete("/admin/ledger/bookings/{$booking->id}")
+            ->assertRedirect('/admin/ledger');
+        $this->assertDatabaseMissing('service_bookings', ['id' => $booking->id]);
+    }
+
+    public function test_admin_can_manage_staff_and_patients(): void
+    {
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)->post('/admin/staff', [
+            'name' => 'Anitha Kottayam',
+            'gender' => 'female',
+            'phone' => '9847001122',
+            'district' => 'Kottayam',
+            'role_type' => 'home_nurse',
+        ])->assertRedirect('/admin/staff');
+
+        $staff = Staff::where('name', 'Anitha Kottayam')->firstOrFail();
+
+        $this->actingAs($admin)->put("/admin/staff/{$staff->id}", [
+            'name' => 'Anitha M',
+            'gender' => 'female',
+            'phone' => '9847001199',
+            'district' => 'Kottayam',
+            'role_type' => 'staff_nurse',
+            'is_active' => false,
+        ])->assertRedirect('/admin/staff');
+
+        $this->assertDatabaseHas('staff', [
+            'id' => $staff->id,
+            'name' => 'Anitha M',
+            'is_active' => false,
+        ]);
+
+        $patient = Patient::create([
+            'name' => 'Mathew',
+            'gender' => 'male',
+            'age' => 70,
+            'category' => 'elderly_care',
+            'city_area' => 'Aluva',
+        ]);
+
+        $this->actingAs($admin)->put("/admin/patients/{$patient->id}", [
+            'name' => 'Mathew Thomas',
+            'gender' => 'male',
+            'age' => 71,
+            'category' => 'bed_ridden',
+            'city_area' => 'Aluva West',
+            'medical_notes' => 'Needs oxygen support',
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post("/admin/patients/{$patient->id}/contacts", [
+            'name' => 'Rohan Mathew',
+            'relationship' => 'son',
+            'phone' => '9847556677',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('patients', ['id' => $patient->id, 'name' => 'Mathew Thomas']);
+        $this->assertDatabaseHas('patient_contacts', ['patient_id' => $patient->id, 'phone' => '9847556677']);
+    }
+
+    public function test_public_inquiry_and_admin_conversion_to_booking(): void
+    {
+        $admin = User::factory()->create();
+        $staff = Staff::create([
+            'name' => 'Sunil TVM',
+            'phone' => '7592029072',
+            'district' => 'TVM',
+            'role_type' => 'home_nurse',
+            'is_active' => true,
+        ]);
+
+        $this->post('/inquiries', [
+            'name' => 'Thomas Varghese',
+            'phone' => '9847998877',
+            'service_needed' => 'Home Nurse Service',
+            'patient_gender' => 'male',
+            'patient_age' => 74,
+            'location' => 'Vyttila, Ernakulam',
+            'message' => 'Need 24h nurse for father.',
+        ])->assertRedirect();
+
+        $inquiry = ServiceInquiry::where('phone', '9847998877')->firstOrFail();
+
+        $this->actingAs($admin)->patch("/admin/inquiries/{$inquiry->id}/status", [
+            'status' => 'contacted',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('service_inquiries', ['id' => $inquiry->id, 'status' => 'contacted']);
+
+        $this->actingAs($admin)->post("/admin/inquiries/{$inquiry->id}/convert", [
+            'patient_name' => 'Varghese Sr',
+            'patient_gender' => 'male',
+            'patient_age' => 74,
+            'bystander_name' => 'Thomas Varghese',
+            'bystander_phone' => '9847998877',
+            'service_type' => 'home_care',
+            'location_name' => 'Vyttila, Ernakulam',
+            'duty_start_date' => '2026-12-02',
+            'staff_id' => $staff->id,
+            'duty_days_display' => '28 days',
+            'shift_salary' => 23000,
+            'office_charge' => 2000,
+            'total_customer_charge' => 25000,
+            'customer_advance_paid' => 3000,
+        ])->assertRedirect('/admin/ledger');
+
+        $this->assertDatabaseHas('service_inquiries', ['id' => $inquiry->id, 'status' => 'converted']);
+        $this->assertDatabaseHas('patients', ['name' => 'Varghese Sr']);
+        $this->assertDatabaseHas('service_bookings', ['care_of' => 'Website Lead']);
+    }
+}
