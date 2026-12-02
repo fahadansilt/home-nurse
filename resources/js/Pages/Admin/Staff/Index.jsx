@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { PrintHeader } from '@/Components/PrintHeader';
 import { Card, CardContent } from '@/Components/ui/card';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
@@ -105,18 +106,10 @@ export default function StaffIndex({ staffList = [], districts = [], filters = {
             <Head title="Staff Directory - Karuthal Care" />
 
             {/* PRINT HEADER */}
-            <div className="hidden print:block mb-4 border-b-2 border-slate-900 pb-3">
-                <div className="flex items-start justify-between">
-                    <div>
-                        <h2 className="text-xl font-black text-slate-900">KARUTHAL CARE HOME NURSE SERVICE</h2>
-                        <p className="text-[11px] text-slate-700">Near Kalamassery Medical College, Ernakulam &bull; Ph: 9747406384</p>
-                    </div>
-                    <div className="text-right text-[11px]">
-                        <p className="font-bold uppercase tracking-wider text-slate-900">STAFF &amp; NURSE DIRECTORY ({staffList.length})</p>
-                        <p className="text-slate-600">Printed: {new Date().toLocaleDateString('en-IN')}</p>
-                    </div>
-                </div>
-            </div>
+            <PrintHeader
+                title={`Staff & Nurse Directory (${staffList.length})`}
+                meta={`District: ${selectedDistrict === 'all' ? 'All' : selectedDistrict} • Status: ${selectedStatus === 'all' ? 'All' : selectedStatus}`}
+            />
 
             {/* SEARCH & FILTER BAR */}
             <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 mb-5 sm:mb-6 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 print:hidden">
@@ -173,34 +166,39 @@ export default function StaffIndex({ staffList = [], districts = [], filters = {
 
             {/* PRINT TABLE (clean directory layout for paper) */}
             <div className="hidden print:block">
-                <table className="w-full text-left border-collapse text-[10px]">
-                    <thead className="bg-slate-100 text-slate-900 border-y-2 border-slate-900 font-bold uppercase">
+                <table className="w-full text-left border-collapse print-register-table">
+                    <thead className="uppercase">
                         <tr>
-                            <th className="py-2 px-2">Name</th>
-                            <th className="py-2 px-2">District</th>
-                            <th className="py-2 px-2">Gender</th>
-                            <th className="py-2 px-2">Phone</th>
-                            <th className="py-2 px-2">Role</th>
-                            <th className="py-2 px-2 text-center">Shifts</th>
-                            <th className="py-2 px-2 text-right">Earned</th>
-                            <th className="py-2 px-2 text-right">Paid</th>
-                            <th className="py-2 px-2">Status</th>
+                            <th>Name</th>
+                            <th>District</th>
+                            <th>Gender</th>
+                            <th>Phone</th>
+                            <th>Role</th>
+                            <th className="text-center">Shifts</th>
+                            <th className="text-right">Earned</th>
+                            <th className="text-right">Paid</th>
+                            <th className="text-right">Due</th>
+                            <th>Status</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
-                        {staffList.map((nurse) => (
-                            <tr key={`print-${nurse.id}`}>
-                                <td className="py-1.5 px-2 font-bold">{nurse.name}</td>
-                                <td className="py-1.5 px-2">{nurse.district || '-'}</td>
-                                <td className="py-1.5 px-2 capitalize">{nurse.gender || '-'}</td>
-                                <td className="py-1.5 px-2">{nurse.phone}</td>
-                                <td className="py-1.5 px-2 capitalize">{(nurse.role_type || 'staff_nurse').replaceAll('_', ' ')}</td>
-                                <td className="py-1.5 px-2 text-center">{nurse.shifts_count ?? 0}</td>
-                                <td className="py-1.5 px-2 text-right">{formatCurrency(nurse.total_earned)}</td>
-                                <td className="py-1.5 px-2 text-right">{formatCurrency(nurse.total_paid)}</td>
-                                <td className="py-1.5 px-2">{nurse.is_active ? 'Active' : 'Inactive'}</td>
-                            </tr>
-                        ))}
+                    <tbody>
+                        {staffList.map((nurse) => {
+                            const balance = Math.max(0, Number(nurse.total_earned || 0) - Number(nurse.total_paid || 0));
+                            return (
+                                <tr key={`print-${nurse.id}`}>
+                                    <td className="font-bold">{nurse.name}</td>
+                                    <td>{nurse.district || '-'}</td>
+                                    <td className="capitalize">{nurse.gender || '-'}</td>
+                                    <td className="whitespace-nowrap">{nurse.phone}</td>
+                                    <td className="capitalize">{(nurse.role_type || 'staff_nurse').replaceAll('_', ' ')}</td>
+                                    <td className="text-center">{nurse.shifts_count ?? 0}</td>
+                                    <td className="text-right whitespace-nowrap">{formatCurrency(nurse.total_earned)}</td>
+                                    <td className="text-right whitespace-nowrap">{formatCurrency(nurse.total_paid)}</td>
+                                    <td className="text-right whitespace-nowrap">{formatCurrency(balance)}</td>
+                                    <td>{nurse.is_active ? 'Active' : 'Inactive'}</td>
+                                </tr>
+                            );
+                        })}
                     </tbody>
                 </table>
             </div>
@@ -217,13 +215,13 @@ export default function StaffIndex({ staffList = [], districts = [], filters = {
                             <CardContent className="p-5">
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="flex items-center space-x-3 min-w-0">
-                                        <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center font-black text-sm shrink-0">
+                                        <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-black text-sm shrink-0">
                                             {nurse.name.substring(0, 2).toUpperCase()}
                                         </div>
                                         <div className="min-w-0">
                                             <h4 className="font-bold text-slate-900 text-sm truncate">{nurse.name}</h4>
                                             <span className="text-[11px] font-semibold text-slate-500 flex items-center mt-0.5">
-                                                <MapPin className="w-3 h-3 mr-0.5 text-rose-500 shrink-0" />
+                                                <MapPin className="w-3 h-3 mr-0.5 text-slate-400 shrink-0" />
                                                 {nurse.district || 'Kerala'} &bull; <span className="capitalize ml-1">{nurse.gender || 'Staff'}</span>
                                             </span>
                                         </div>
@@ -236,8 +234,8 @@ export default function StaffIndex({ staffList = [], districts = [], filters = {
                                 <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
                                     <div className="flex items-center justify-between">
                                         <span className="text-slate-500">Phone:</span>
-                                        <a href={`tel:${nurse.phone}`} className="font-bold text-blue-600 hover:underline flex items-center">
-                                            <Phone className="w-3 h-3 mr-1" /> {nurse.phone}
+                                        <a href={`tel:${nurse.phone}`} className="font-semibold text-slate-800 hover:text-blue-600 hover:underline flex items-center">
+                                            <Phone className="w-3 h-3 mr-1 text-slate-400" /> {nurse.phone}
                                         </a>
                                     </div>
                                     <div className="flex items-center justify-between">
@@ -246,14 +244,14 @@ export default function StaffIndex({ staffList = [], districts = [], filters = {
                                     </div>
                                     <div className="flex items-center justify-between">
                                         <span className="text-slate-500">Duties &amp; Earned:</span>
-                                        <span className="font-bold text-indigo-700">
+                                        <span className="font-bold text-slate-900">
                                             {nurse.shifts_count ?? 0} shifts &bull; {formatCurrency(earned)}
                                         </span>
                                     </div>
                                     {balance > 0 && (
                                         <div className="flex items-center justify-between">
                                             <span className="text-slate-500">Balance Due:</span>
-                                            <span className="font-bold text-rose-600">{formatCurrency(balance)}</span>
+                                            <span className="font-bold text-rose-700">{formatCurrency(balance)}</span>
                                         </div>
                                     )}
                                 </div>
@@ -261,7 +259,7 @@ export default function StaffIndex({ staffList = [], districts = [], filters = {
                                 <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2">
                                     <a
                                         href={`tel:${nurse.phone}`}
-                                        className="inline-flex items-center justify-center gap-1 h-9 sm:h-8 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs transition-colors"
+                                        className="inline-flex items-center justify-center gap-1 h-9 sm:h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition-colors"
                                     >
                                         <Phone className="w-3.5 h-3.5" /> Call
                                     </a>

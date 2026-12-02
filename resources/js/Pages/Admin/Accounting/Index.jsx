@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { PrintHeader } from '@/Components/PrintHeader';
 import { Card, CardContent } from '@/Components/ui/card';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
@@ -78,22 +79,22 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
 
                 <Card>
                     <CardContent className="p-3.5 sm:p-4">
-                        <div className="flex items-center justify-between text-blue-700 gap-1">
+                        <div className="flex items-center justify-between text-slate-600 gap-1">
                             <span className="text-[10px] sm:text-xs font-bold uppercase leading-tight">Net Retained</span>
-                            <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                            <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-slate-400" />
                         </div>
-                        <p className="text-lg sm:text-2xl font-black text-blue-700 mt-1.5 sm:mt-2">{formatCurrency(summary.net_cash_balance)}</p>
+                        <p className="text-lg sm:text-2xl font-black text-slate-900 mt-1.5 sm:mt-2">{formatCurrency(summary.net_cash_balance)}</p>
                         <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5">Inflows minus payouts</p>
                     </CardContent>
                 </Card>
 
                 <Card>
                     <CardContent className="p-3.5 sm:p-4">
-                        <div className="flex items-center justify-between text-purple-700 gap-1">
+                        <div className="flex items-center justify-between text-slate-600 gap-1">
                             <span className="text-[10px] sm:text-xs font-bold uppercase leading-tight">Office Earned</span>
-                            <DollarSign className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                            <DollarSign className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-slate-400" />
                         </div>
-                        <p className="text-lg sm:text-2xl font-black text-purple-700 mt-1.5 sm:mt-2">{formatCurrency(summary.total_commission)}</p>
+                        <p className="text-lg sm:text-2xl font-black text-slate-900 mt-1.5 sm:mt-2">{formatCurrency(summary.total_commission)}</p>
                         <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5">Agency commission</p>
                     </CardContent>
                 </Card>
@@ -165,24 +166,16 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
             </div>
 
             {/* PRINT HEADER */}
-            <div className="hidden print:block mb-4 border-b-2 border-slate-900 pb-3">
-                <div className="flex items-start justify-between">
-                    <div>
-                        <h2 className="text-xl font-black text-slate-900">KARUTHAL CARE HOME NURSE SERVICE</h2>
-                        <p className="text-[11px] text-slate-700">Near Kalamassery Medical College, Ernakulam &bull; Ph: 9747406384</p>
-                    </div>
-                    <div className="text-right text-[11px]">
-                        <p className="font-bold uppercase tracking-wider text-slate-900">ACCOUNTING CASHBOOK &amp; JOURNAL</p>
-                        <p className="text-slate-600">Printed: {new Date().toLocaleDateString('en-IN')}</p>
-                    </div>
-                </div>
-                <div className="grid grid-cols-4 gap-2 mt-3 pt-2 border-t border-slate-300 text-[10px]">
-                    <div><span className="text-slate-500 block">Total Inflow (Cr)</span><strong>{formatCurrency(summary.total_inflow_credit)}</strong></div>
-                    <div><span className="text-slate-500 block">Total Outflow (Dr)</span><strong>{formatCurrency(summary.total_outflow_debit)}</strong></div>
-                    <div><span className="text-slate-500 block">Net Cash Balance</span><strong>{formatCurrency(summary.net_cash_balance)}</strong></div>
-                    <div><span className="text-slate-500 block">Office Charges Earned</span><strong>{formatCurrency(summary.total_commission)}</strong></div>
-                </div>
-            </div>
+            <PrintHeader
+                title="Accounting Cashbook & Journal"
+                meta={`Flow: ${selectedFlow === 'all' ? 'All' : selectedFlow} • Method: ${selectedMethod === 'all' ? 'All' : selectedMethod}`}
+                summaryItems={[
+                    { label: 'Total Inflow (Cr)', value: formatCurrency(summary.total_inflow_credit) },
+                    { label: 'Total Outflow (Dr)', value: formatCurrency(summary.total_outflow_debit) },
+                    { label: 'Net Cash Balance', value: formatCurrency(summary.net_cash_balance) },
+                    { label: 'Office Earned', value: formatCurrency(summary.total_commission) },
+                ]}
+            />
 
             {/* MOBILE JOURNAL CARDS */}
             <div className="md:hidden space-y-2.5 mb-4 print:hidden">
@@ -206,15 +199,7 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
                                 <CardContent className="p-3.5 space-y-2">
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="space-y-1 min-w-0">
-                                            <Badge
-                                                variant={
-                                                    entry.entry_type === 'OFFICE_COMMISSION'
-                                                        ? 'purple'
-                                                        : isCredit
-                                                          ? 'success'
-                                                          : 'destructive'
-                                                }
-                                            >
+                                            <Badge variant="outline">
                                                 {entry.entry_type.replaceAll('_', ' ')}
                                             </Badge>
                                             <p className="text-sm font-bold text-slate-900 truncate">{partyLabel}</p>
@@ -228,7 +213,7 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
                                     </div>
                                     <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1.5 border-t border-slate-100">
                                         <span>{formatDate(entry.transaction_date)}</span>
-                                        <span className="font-mono font-bold text-blue-700">{entry.booking?.booking_code || '-'}</span>
+                                        <span className="font-mono font-semibold text-slate-600">{entry.booking?.booking_code || '-'}</span>
                                     </div>
                                     {entry.reference_note && (
                                         <p className="text-xs text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
@@ -245,17 +230,17 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
             {/* TRANSACTIONS JOURNAL TABLE (Desktop & Print) */}
             <Card className="overflow-hidden print:overflow-visible print:border-0 print:shadow-none print:rounded-none">
                 <div className="hidden md:block print:block overflow-x-auto print:overflow-visible">
-                    <table className="w-full text-left text-xs print:text-[10px]">
-                        <thead className="bg-slate-900 text-white uppercase text-[11px] font-bold print:bg-slate-100 print:text-slate-900 print:border-y-2 print:border-slate-900">
+                    <table className="w-full text-left text-xs print-register-table">
+                        <thead className="bg-slate-100 text-slate-700 uppercase text-[11px] font-bold border-b border-slate-200">
                             <tr>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2">Date</th>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2">Case / Booking</th>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2">Entry Type</th>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2">Party (Patient / Staff)</th>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2">Method</th>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2">Reference Note</th>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2 text-right">Inflow (Cr)</th>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2 text-right">Outflow (Dr)</th>
+                                <th className="py-3.5 px-4">Date</th>
+                                <th className="py-3.5 px-4">Case / Booking</th>
+                                <th className="py-3.5 px-4">Entry Type</th>
+                                <th className="py-3.5 px-4">Party (Patient / Staff)</th>
+                                <th className="py-3.5 px-4">Method</th>
+                                <th className="py-3.5 px-4">Reference Note</th>
+                                <th className="py-3.5 px-4 text-right">Inflow (Cr)</th>
+                                <th className="py-3.5 px-4 text-right">Outflow (Dr)</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -273,19 +258,11 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
                                             <td className="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">
                                                 {formatDate(entry.transaction_date)}
                                             </td>
-                                            <td className="py-3 px-4 font-mono font-bold text-blue-700 whitespace-nowrap">
+                                            <td className="py-3 px-4 font-mono font-semibold text-slate-600 whitespace-nowrap">
                                                 {entry.booking?.booking_code || '-'}
                                             </td>
-                                            <td className="py-3 px-4 whitespace-nowrap">
-                                                <Badge
-                                                    variant={
-                                                        entry.entry_type === 'OFFICE_COMMISSION'
-                                                            ? 'purple'
-                                                            : isCredit
-                                                              ? 'success'
-                                                              : 'destructive'
-                                                    }
-                                                >
+                                            <td className="py-3 px-4 whitespace-nowrap print:whitespace-normal">
+                                                <Badge variant="outline">
                                                     {entry.entry_type.replaceAll('_', ' ')}
                                                 </Badge>
                                             </td>
@@ -314,15 +291,15 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
                             )}
                         </tbody>
                         {entries.data?.length > 0 && (
-                            <tfoot className="hidden print:table-footer-group border-t-2 border-slate-900 bg-slate-100 font-bold text-[10px]">
+                            <tfoot className="hidden print:table-footer-group">
                                 <tr>
-                                    <td colSpan="6" className="py-2 px-2 text-right uppercase">
+                                    <td colSpan="6" className="text-right uppercase">
                                         Journal Totals (Global):
                                     </td>
-                                    <td className="py-2 px-2 text-right text-emerald-800">
+                                    <td className="text-right text-emerald-700 whitespace-nowrap">
                                         +{formatCurrency(summary.total_inflow_credit)}
                                     </td>
-                                    <td className="py-2 px-2 text-right text-rose-800">
+                                    <td className="text-right text-rose-700 whitespace-nowrap">
                                         -{formatCurrency(summary.total_outflow_debit)}
                                     </td>
                                 </tr>

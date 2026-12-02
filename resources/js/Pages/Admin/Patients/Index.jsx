@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { PrintHeader } from '@/Components/PrintHeader';
 import { Card, CardContent } from '@/Components/ui/card';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
@@ -89,18 +90,10 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
             <Head title="Patients Directory - Karuthal Care" />
 
             {/* PRINT HEADER */}
-            <div className="hidden print:block mb-4 border-b-2 border-slate-900 pb-3">
-                <div className="flex items-start justify-between">
-                    <div>
-                        <h2 className="text-xl font-black text-slate-900">KARUTHAL CARE HOME NURSE SERVICE</h2>
-                        <p className="text-[11px] text-slate-700">Near Kalamassery Medical College, Ernakulam &bull; Ph: 9747406384</p>
-                    </div>
-                    <div className="text-right text-[11px]">
-                        <p className="font-bold uppercase tracking-wider text-slate-900">PATIENTS &amp; BYSTANDERS DIRECTORY ({patients.length})</p>
-                        <p className="text-slate-600">Printed: {new Date().toLocaleDateString('en-IN')}</p>
-                    </div>
-                </div>
-            </div>
+            <PrintHeader
+                title={`Patients & Bystanders Directory (${patients.length})`}
+                meta={`Category: ${category === 'all' ? 'All Categories' : category.replaceAll('_', ' ')}`}
+            />
 
             {/* SEARCH & FILTER BAR */}
             <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 mb-5 sm:mb-6 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 print:hidden">
@@ -165,12 +158,12 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
                                         <p className="text-xs text-slate-500 mt-0.5 capitalize">
                                             {p.gender || 'Unknown'}{p.age ? ` • ${p.age} yrs` : ''} &bull;{' '}
                                             <span className="inline-flex items-center">
-                                                <MapPin className="w-3 h-3 mr-0.5 text-rose-500 inline" />
+                                                <MapPin className="w-3 h-3 mr-0.5 text-slate-400 inline" />
                                                 {p.city_area || 'Ernakulam'}
                                             </span>
                                         </p>
                                     </div>
-                                    <Badge className="shrink-0">{p.category.replaceAll('_', ' ')}</Badge>
+                                    <Badge variant="secondary" className="shrink-0">{p.category.replaceAll('_', ' ')}</Badge>
                                 </div>
 
                                 {p.medical_notes && (
@@ -188,9 +181,9 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
                                                 </span>
                                                 <a
                                                     href={`tel:${c.phone}`}
-                                                    className="inline-flex items-center gap-1 font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg shrink-0"
+                                                    className="inline-flex items-center gap-1 font-bold text-slate-800 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg shrink-0 hover:text-blue-700"
                                                 >
-                                                    <Phone className="w-3 h-3" /> {c.phone}
+                                                    <Phone className="w-3 h-3 text-slate-500" /> {c.phone}
                                                 </a>
                                             </div>
                                         ))}
@@ -199,7 +192,7 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
 
                                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                                     <span>Duty Cases</span>
-                                    <span className="font-bold text-indigo-700">{p.bookings?.length ?? 0} bookings</span>
+                                    <span className="font-bold text-slate-900">{p.bookings?.length ?? 0} bookings</span>
                                 </div>
 
                                 <div className="grid grid-cols-3 gap-2">
@@ -217,7 +210,7 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
                                     <Button variant="secondary" size="sm" className="w-full" onClick={() => openEditModal(p)}>
                                         <Edit3 className="w-3.5 h-3.5" /> Edit
                                     </Button>
-                                    <Button variant="outline" size="sm" className="w-full text-blue-700 border-blue-200 bg-blue-50/50" onClick={() => openAddContactModal(p)}>
+                                    <Button variant="outline" size="sm" className="w-full" onClick={() => openAddContactModal(p)}>
                                         <UserPlus className="w-3.5 h-3.5" /> Contact
                                     </Button>
                                 </div>
@@ -230,15 +223,15 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
             {/* PATIENTS TABLE (Desktop & Print) */}
             <Card className="hidden md:block print:block overflow-hidden print:overflow-visible print:border-0 print:shadow-none print:rounded-none">
                 <div className="overflow-x-auto print:overflow-visible">
-                    <table className="w-full text-left text-xs print:text-[10px]">
-                        <thead className="bg-slate-900 text-white uppercase text-[11px] font-bold print:bg-slate-100 print:text-slate-900 print:border-y-2 print:border-slate-900">
+                    <table className="w-full text-left text-xs print-register-table">
+                        <thead className="bg-slate-100 text-slate-700 uppercase text-[11px] font-bold border-b border-slate-200">
                             <tr>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2">Patient Name</th>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2">Gender &amp; Age</th>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2">Care Category</th>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2">Location / Area</th>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2">Bystander Contacts</th>
-                                <th className="py-3.5 px-4 print:py-2 print:px-2">Duty Cases</th>
+                                <th className="py-3.5 px-4">Patient Name</th>
+                                <th className="py-3.5 px-4">Gender &amp; Age</th>
+                                <th className="py-3.5 px-4">Care Category</th>
+                                <th className="py-3.5 px-4">Location / Area</th>
+                                <th className="py-3.5 px-4">Bystander Contacts</th>
+                                <th className="py-3.5 px-4">Duty Cases</th>
                                 <th className="py-3.5 px-4 text-center print:hidden">Actions</th>
                             </tr>
                         </thead>
@@ -263,11 +256,11 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
                                             {p.age && <span className="text-slate-500 ml-1">({p.age} yrs)</span>}
                                         </td>
                                         <td className="py-3 px-4">
-                                            <Badge>{p.category.replaceAll('_', ' ')}</Badge>
+                                            <Badge variant="secondary">{p.category.replaceAll('_', ' ')}</Badge>
                                         </td>
                                         <td className="py-3 px-4 text-slate-600">
                                             <div className="flex items-center space-x-1">
-                                                <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
+                                                <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
                                                 <span>{p.city_area || 'Ernakulam'}</span>
                                             </div>
                                         </td>
@@ -277,13 +270,13 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
                                                     <span className="font-semibold text-slate-800">
                                                         {c.name} ({c.relationship}):{' '}
                                                     </span>
-                                                    <a href={`tel:${c.phone}`} className="font-bold text-blue-600 hover:underline inline-flex items-center">
-                                                        <Phone className="w-2.5 h-2.5 mr-0.5" /> {c.phone}
+                                                    <a href={`tel:${c.phone}`} className="font-semibold text-slate-800 hover:text-blue-600 hover:underline inline-flex items-center">
+                                                        <Phone className="w-2.5 h-2.5 mr-0.5 text-slate-400" /> {c.phone}
                                                     </a>
                                                 </div>
                                             ))}
                                         </td>
-                                        <td className="py-3 px-4 font-bold text-indigo-700">
+                                        <td className="py-3 px-4 font-bold text-slate-900">
                                             {p.bookings?.length ?? 0} bookings
                                         </td>
                                         <td className="py-3 px-4 text-center print:hidden">
@@ -303,7 +296,7 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
                                                     <Edit3 className="w-3.5 h-3.5" />
                                                 </Button>
                                                 <Button variant="ghost" size="icon" title="Add Family Contact" onClick={() => openAddContactModal(p)}>
-                                                    <UserPlus className="w-3.5 h-3.5 text-blue-600" />
+                                                    <UserPlus className="w-3.5 h-3.5" />
                                                 </Button>
                                             </div>
                                         </td>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { PrintHeader } from '@/Components/PrintHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
@@ -61,18 +62,7 @@ export default function Dashboard({
             <Head title="Admin Dashboard - Karuthal Care" />
 
             {/* PRINT-ONLY HEADER */}
-            <div className="hidden print:block mb-5 border-b-2 border-slate-900 pb-3">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h2 className="text-xl font-black text-slate-900">KARUTHAL CARE HOME NURSE SERVICE</h2>
-                        <p className="text-xs text-slate-600">Near Kalamassery Medical College, Ernakulam &bull; Ph: 9747406384</p>
-                    </div>
-                    <div className="text-right text-xs">
-                        <p className="font-bold uppercase tracking-wider text-slate-800">Executive Summary Report</p>
-                        <p className="text-slate-500">Printed on {new Date().toLocaleDateString('en-IN')}</p>
-                    </div>
-                </div>
-            </div>
+            <PrintHeader title="Executive Summary Report" />
 
             {/* HERO ACTION HEADER */}
             <div className="mb-5 sm:mb-6 rounded-2xl bg-gradient-to-r from-[#0F3D2A] via-[#155239] to-slate-900 p-4 sm:p-6 text-white shadow-lg border border-emerald-900/60 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 print:hidden">
@@ -246,8 +236,8 @@ export default function Dashboard({
             </div>
 
             {/* ANALYTICS ROW: INTERACTIVE MONTHLY TREND + CASHBOOK & CARE BREAKDOWN */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
-                <Card className="lg:col-span-8 print:shadow-none print:border-slate-300">
+            <div className="grid grid-cols-1 lg:grid-cols-12 print:grid-cols-12 gap-6 mb-6 print:gap-4 print:mb-4">
+                <Card className="lg:col-span-8 print:col-span-8 print:shadow-none print:border-slate-300 print:break-inside-avoid">
                     <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 p-4 sm:p-5">
                         <div>
                             <CardTitle className="flex items-center gap-2">
@@ -344,8 +334,8 @@ export default function Dashboard({
                 </Card>
 
                 {/* RIGHT COLUMN: CASHBOOK PULSE + CARE BREAKDOWN */}
-                <div className="lg:col-span-4 space-y-6">
-                    <Card className="print:shadow-none print:border-slate-300">
+                <div className="lg:col-span-4 print:col-span-4 space-y-6 print:space-y-4">
+                    <Card className="print:shadow-none print:border-slate-300 print:break-inside-avoid">
                         <CardHeader className="pb-3">
                             <CardTitle className="flex items-center gap-2">
                                 <Landmark className="w-4 h-4 text-emerald-700" />
@@ -419,8 +409,8 @@ export default function Dashboard({
             </div>
 
             {/* ACTIVE DUTIES + PENDING FINANCIAL BALANCES */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 mb-6">
-                <Card className="lg:col-span-6 print:shadow-none print:border-slate-300">
+            <div className="grid grid-cols-1 lg:grid-cols-12 print:grid-cols-2 gap-5 sm:gap-6 mb-6 print:gap-4 print:mb-4">
+                <Card className="lg:col-span-6 print:col-span-1 print:shadow-none print:border-slate-300 print:break-inside-avoid">
                     <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 sm:p-5">
                         <div>
                             <CardTitle>Active Duties On Floor</CardTitle>
@@ -472,7 +462,7 @@ export default function Dashboard({
                     </CardContent>
                 </Card>
 
-                <Card className="lg:col-span-6 print:shadow-none print:border-slate-300">
+                <Card className="lg:col-span-6 print:col-span-1 print:shadow-none print:border-slate-300 print:break-inside-avoid">
                     <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 sm:p-5">
                         <div>
                             <CardTitle className="flex items-center gap-2">
@@ -541,15 +531,15 @@ export default function Dashboard({
                         {recent_bookings.map((b) => {
                             const latestShift = b.shifts?.[b.shifts.length - 1];
                             return (
-                                <div key={`m-${b.id}`} className="p-3.5 space-y-2">
+                                        <div key={`m-${b.id}`} className="p-3.5 space-y-2">
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="min-w-0">
                                             <p className="font-bold text-sm text-slate-900 truncate">{b.patient?.name}</p>
                                             <p className="text-[11px] text-slate-500">
-                                                <span className="font-mono font-bold text-blue-700">{b.booking_code}</span> &bull; {formatDate(b.duty_start_date)}
+                                                <span className="font-mono font-semibold text-slate-600">{b.booking_code}</span> &bull; {formatDate(b.duty_start_date)}
                                             </p>
                                         </div>
-                                        <Badge variant={b.status === 'active' ? 'default' : b.status === 'completed' ? 'success' : 'destructive'}>
+                                        <Badge variant={b.status === 'active' ? 'success' : b.status === 'completed' ? 'secondary' : 'destructive'}>
                                             {b.status}
                                         </Badge>
                                     </div>
@@ -560,7 +550,7 @@ export default function Dashboard({
                                         <span className="text-slate-600">
                                             Nurse: <strong className="text-slate-900">{latestShift?.staff?.name || 'Unassigned'}</strong>
                                         </span>
-                                        <span className="font-black text-emerald-700">
+                                        <span className="font-bold text-slate-900">
                                             Fee {formatCurrency(b.billing?.office_charge || 0)}
                                         </span>
                                     </div>
@@ -571,7 +561,7 @@ export default function Dashboard({
 
                     {/* Desktop & Print Table */}
                     <div className="hidden md:block overflow-x-auto print:block print:overflow-visible">
-                        <table className="w-full text-left text-xs">
+                        <table className="w-full text-left text-xs print-register-table">
                             <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
                                 <tr>
                                     <th className="py-3 px-4">Case / Date</th>
@@ -587,7 +577,7 @@ export default function Dashboard({
                                     return (
                                         <tr key={b.id} className="hover:bg-slate-50/70 transition-colors">
                                             <td className="py-3 px-4">
-                                                <span className="font-mono font-bold text-blue-700 block">{b.booking_code}</span>
+                                                <span className="font-mono font-semibold text-slate-700 block">{b.booking_code}</span>
                                                 <span className="text-[11px] text-slate-500">{formatDate(b.duty_start_date)}</span>
                                             </td>
                                             <td className="py-3 px-4">
@@ -604,11 +594,11 @@ export default function Dashboard({
                                                     <span className="text-slate-400 italic">Unassigned</span>
                                                 )}
                                             </td>
-                                            <td className="py-3 px-4 text-right font-bold text-emerald-700">
+                                            <td className="py-3 px-4 text-right font-bold text-slate-900">
                                                 {formatCurrency(b.billing?.office_charge || 0)}
                                             </td>
                                             <td className="py-3 px-4">
-                                                <Badge variant={b.status === 'active' ? 'default' : b.status === 'completed' ? 'success' : 'destructive'}>
+                                                <Badge variant={b.status === 'active' ? 'success' : b.status === 'completed' ? 'secondary' : 'destructive'}>
                                                     {b.status}
                                                 </Badge>
                                             </td>
