@@ -151,14 +151,14 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
                         <option value="BANK_TRANSFER">Bank Transfer</option>
                     </Select>
 
-                    <a href={exportUrl} className="col-span-2 sm:hidden">
+                    <a href={exportUrl} className="sm:hidden">
                         <Button variant="outline" size="sm" className="w-full">
                             <Download className="w-3.5 h-3.5" />
                             <span>Export CSV</span>
                         </Button>
                     </a>
 
-                    <Button variant="outline" size="sm" onClick={() => window.print()} className="hidden sm:inline-flex">
+                    <Button variant="outline" size="sm" onClick={() => window.print()} className="w-full sm:w-auto">
                         <Printer className="w-3.5 h-3.5" />
                         <span>Print</span>
                     </Button>
