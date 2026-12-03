@@ -11,7 +11,6 @@ import {
     Clock3,
     HeartHandshake,
     HeartPulse,
-    Lock,
     MapPin,
     MessageCircle,
     Phone,
@@ -184,14 +183,6 @@ export default function Home({
                     </nav>
 
                     <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-                        <Link
-                            href="/login"
-                            className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-md border border-[#D9E6DD] bg-white text-xs font-semibold text-[#4D6659] hover:text-[#176042] hover:border-[#176042]/40 transition-colors"
-                            title="Admin Portal Login"
-                        >
-                            <Lock className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Admin</span>
-                        </Link>
                         <a
                             href="#request"
                             className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-4 rounded-md bg-[#176042] hover:bg-[#114B33] text-[#FCFBF7] text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
