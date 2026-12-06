@@ -55,6 +55,8 @@
     --hs-accent-soft: #F7E8DE;
     --hs-accent-fg: #6E3921;
     --hs-shadow: 0 18px 54px -34px rgba(24, 44, 35, 0.35);
+    --hs-shadow-soft: 0 12px 32px -22px rgba(24, 44, 35, 0.24);
+    --hs-shadow-float: 0 24px 48px -26px rgba(24, 44, 35, 0.32);
 
     font-family: var(--hs-font-sans);
     background-color: var(--hs-bg);
@@ -84,13 +86,28 @@
     width: 100%;
     max-width: 76rem;
     margin-inline: auto;
-    padding-inline: 1rem;
+    padding-inline: 1.25rem;
 }
 
 @media (min-width: 640px) {
     .hs-container {
         padding-inline: 1.5rem;
     }
+}
+
+@media (min-width: 1024px) {
+    .hs-container {
+        padding-inline: 2rem;
+    }
+}
+
+.hs-no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.hs-no-scrollbar::-webkit-scrollbar {
+    display: none;
 }
 
 @media print {
