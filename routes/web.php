@@ -14,9 +14,11 @@ use Illuminate\Support\Facades\Route;
 // Public Routes
 Route::get('/', [PublicController::class, 'index'])->name('home');
 Route::post('/inquiries', [PublicController::class, 'storeInquiry'])->name('inquiries.store');
+Route::redirect('/admin/login', '/login');
 
 // Admin Authenticated Routes
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/admin', [DashboardController::class, 'index'])->name('admin.dashboard');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Ledger & Duty Management

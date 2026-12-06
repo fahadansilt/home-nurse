@@ -18,6 +18,8 @@ class DutyLedgerTest extends TestCase
 
     public function test_guest_cannot_access_admin_pages(): void
     {
+        $this->get('/admin')->assertRedirect('/login');
+        $this->get('/admin/login')->assertRedirect('/login');
         $this->get('/dashboard')->assertRedirect('/login');
         $this->get('/admin/ledger')->assertRedirect('/login');
         $this->get('/admin/accounting')->assertRedirect('/login');
@@ -31,6 +33,7 @@ class DutyLedgerTest extends TestCase
     {
         $admin = User::factory()->create();
 
+        $this->actingAs($admin)->get('/admin')->assertStatus(200);
         $this->actingAs($admin)->get('/dashboard')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/ledger')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/accounting')->assertStatus(200);

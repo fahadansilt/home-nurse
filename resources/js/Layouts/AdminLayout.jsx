@@ -117,6 +117,7 @@ export default function AdminLayout({ children, title = 'Admin Portal', subtitle
                             const IconComponent = item.icon;
                             const isActive =
                                 currentUrl === item.href ||
+                                (item.href === '/dashboard' && currentUrl === '/admin') ||
                                 (item.href !== '/dashboard' && currentUrl.startsWith(item.href));
                             return (
                                 <Link
@@ -269,6 +270,7 @@ export default function AdminLayout({ children, title = 'Admin Portal', subtitle
                             const Icon = tab.icon;
                             const active =
                                 currentUrl === tab.href ||
+                                (tab.href === '/dashboard' && currentUrl === '/admin') ||
                                 (tab.href !== '/dashboard' && currentUrl.startsWith(tab.href));
                             return (
                                 <Link
