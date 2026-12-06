@@ -22,7 +22,9 @@ class DutyLedgerTest extends TestCase
         $this->get('/admin/login')->assertRedirect('/login');
         $this->get('/dashboard')->assertRedirect('/login');
         $this->get('/admin/ledger')->assertRedirect('/login');
+        $this->get('/admin/ledger/print')->assertRedirect('/login');
         $this->get('/admin/accounting')->assertRedirect('/login');
+        $this->get('/admin/accounting/print')->assertRedirect('/login');
         $this->get('/admin/staff')->assertRedirect('/login');
         $this->get('/admin/patients')->assertRedirect('/login');
         $this->get('/admin/inquiries')->assertRedirect('/login');
@@ -455,5 +457,119 @@ class DutyLedgerTest extends TestCase
             'service_booking_id' => $booking->id,
             'total_staff_salary' => 10000,
         ]);
+    }
+
+    public function test_admin_can_view_html_blade_print_pages_with_filters_and_back_button(): void
+    {
+        $admin = User::factory()->create();
+        $nurse = Staff::create([
+            'name' => 'Print Test Nurse',
+            'phone' => '9847555111',
+            'district' => 'Ernakulam',
+            'role_type' => 'staff_nurse',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)->post('/admin/ledger/bookings', [
+            'patient_name' => 'Included Print Patient',
+            'patient_gender' => 'female',
+            'bystander_name' => 'Bystander One',
+            'bystander_phone' => '9847555222',
+            'service_type' => 'hospital_duty',
+            'location_name' => 'GMC Kalamassery',
+            'ward' => 'Ward 3',
+            'duty_start_date' => '2026-06-05',
+            'staff_id' => $nurse->id,
+            'duty_days_display' => '5 days',
+            'duty_days_count' => 5,
+            'shift_salary' => 5000,
+            'office_charge' => 1000,
+            'total_customer_charge' => 6000,
+        ])->assertRedirect('/admin/ledger');
+
+        $this->actingAs($admin)->post('/admin/ledger/bookings', [
+            'patient_name' => 'Excluded Print Patient',
+            'patient_gender' => 'male',
+            'bystander_name' => 'Bystander Two',
+            'bystander_phone' => '9847555333',
+            'service_type' => 'home_care',
+            'location_name' => 'Aluva Residence',
+            'duty_start_date' => '2026-05-01',
+            'staff_id' => $nurse->id,
+            'duty_days_display' => '3 days',
+            'duty_days_count' => 3,
+            'shift_salary' => 3000,
+            'office_charge' => 500,
+            'total_customer_charge' => 3500,
+        ])->assertRedirect('/admin/ledger');
+
+        $includedBooking = ServiceBooking::whereHas('patient', fn ($q) => $q->where('name', 'Included Print Patient'))->firstOrFail();
+
+        $this->actingAs($admin)->post("/admin/ledger/bookings/{$includedBooking->id}/payments", [
+            'entry_type' => 'CUSTOMER_PAYMENT',
+            'amount' => 4500,
+            'payment_method' => 'GPAY',
+            'transaction_date' => '2026-06-06',
+            'reference_note' => 'Matched GPay Receipt',
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post("/admin/ledger/bookings/{$includedBooking->id}/payments", [
+            'entry_type' => 'CUSTOMER_PAYMENT',
+            'amount' => 1500,
+            'payment_method' => 'GPAY',
+            'transaction_date' => '2026-05-15',
+            'reference_note' => 'Previous Month GPay Receipt',
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post("/admin/ledger/bookings/{$includedBooking->id}/payments", [
+            'entry_type' => 'STAFF_SALARY_PAYOUT',
+            'amount' => 2500,
+            'payment_method' => 'CASH',
+            'transaction_date' => '2026-06-06',
+            'staff_id' => $nurse->id,
+            'reference_note' => 'Excluded Cash Advance',
+        ])->assertRedirect();
+
+        $expectedLedgerBackUrl = route('admin.ledger.index', [
+            'month' => '2026-06',
+            'type' => 'hospital_duty',
+        ]);
+
+        $ledgerPrintResponse = $this->actingAs($admin)->get('/admin/ledger/print?month=2026-06&type=hospital_duty');
+        $ledgerPrintResponse->assertStatus(200)
+            ->assertViewIs('print.ledger')
+            ->assertSee('Duty &amp; Booking Register', false)
+            ->assertSee('Period: Jun 2026')
+            ->assertSee('id="print-month-select"', false)
+            ->assertSee('value="2026-06" selected', false)
+            ->assertSee('name="type" value="hospital_duty"', false)
+            ->assertSee('Back to Ledger')
+            ->assertSee('href="'.e($expectedLedgerBackUrl).'"', false)
+            ->assertSee('Included Print Patient')
+            ->assertSee('Print Test Nurse')
+            ->assertDontSee('Excluded Print Patient');
+
+        $expectedAccountingBackUrl = route('admin.accounting.index', [
+            'month' => '2026-06',
+            'flow' => 'CREDIT',
+            'method' => 'GPAY',
+        ]);
+
+        $this->actingAs($admin)->get('/admin/accounting?month=2026-06')->assertStatus(200);
+
+        $accountingPrintResponse = $this->actingAs($admin)->get('/admin/accounting/print?month=2026-06&flow=CREDIT&method=GPAY');
+        $accountingPrintResponse->assertStatus(200)
+            ->assertViewIs('print.accounting')
+            ->assertSee('Accounting Cashbook &amp; Journal', false)
+            ->assertSee('Period: Jun 2026')
+            ->assertSee('id="print-month-select"', false)
+            ->assertSee('value="2026-06" selected', false)
+            ->assertSee('name="flow" value="CREDIT"', false)
+            ->assertSee('name="method" value="GPAY"', false)
+            ->assertSee('Back to Cashbook')
+            ->assertSee('href="'.e($expectedAccountingBackUrl).'"', false)
+            ->assertSee('Matched GPay Receipt')
+            ->assertDontSee('Previous Month GPay Receipt')
+            ->assertDontSee('Excluded Cash Advance');
     }
 }

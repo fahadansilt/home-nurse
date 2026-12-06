@@ -117,7 +117,7 @@ export default function LedgerIndex({
     };
 
     const months = useMemo(() => {
-        const defaults = ['2026-11', '2026-10', '2026-09', '2026-08', '2026-07', '2026-06', '2026-05', '2026-04', '2026-03'];
+        const defaults = ['2026-12', '2026-11', '2026-10', '2026-09', '2026-08', '2026-07', '2026-06', '2026-05', '2026-04', '2026-03'];
         const merged = Array.from(new Set([...availableMonths, ...defaults])).sort().reverse();
         return [{ key: 'all', label: 'All Dates' }, ...merged.map((k) => ({ key: k, label: formatMonthLabel(k) }))];
     }, [availableMonths]);
@@ -135,7 +135,9 @@ export default function LedgerIndex({
         );
     };
 
-    const exportCsvUrl = `/admin/ledger/export?month=${encodeURIComponent(selectedMonth)}&type=${encodeURIComponent(selectedType)}&search=${encodeURIComponent(searchQuery)}&status=${encodeURIComponent(selectedStatus)}`;
+    const filterQuery = `month=${encodeURIComponent(selectedMonth)}&type=${encodeURIComponent(selectedType)}&search=${encodeURIComponent(searchQuery)}&status=${encodeURIComponent(selectedStatus)}`;
+    const exportCsvUrl = `/admin/ledger/export?${filterQuery}`;
+    const printUrl = `/admin/ledger/print?${filterQuery}`;
 
     // 1. NEW BOOKING FORM
     const newBookingForm = useForm({
@@ -652,10 +654,12 @@ export default function LedgerIndex({
                         </Button>
                     </a>
 
-                    <Button variant="outline" size="sm" onClick={() => window.print()} className="w-full sm:w-auto">
-                        <Printer className="w-3.5 h-3.5" />
-                        <span>Print</span>
-                    </Button>
+                    <a href={printUrl} className="w-full sm:w-auto">
+                        <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto">
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>Print</span>
+                        </Button>
+                    </a>
                 </div>
             </div>
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\InteractsWithPrintViews;
 use App\Http\Controllers\Controller;
 use App\Models\AccountingLedgerEntry;
 use App\Models\BillingAccount;
@@ -12,8 +13,10 @@ use App\Models\PatientContact;
 use App\Models\ServiceBooking;
 use App\Models\Staff;
 use Carbon\Carbon;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,58 +24,113 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class LedgerController extends Controller
 {
+    use InteractsWithPrintViews;
+
     /**
      * Display the main duty ledger matrix.
      */
     public function index(Request $request): Response
     {
-        $month = $request->query('month', 'all');
-        $serviceType = $request->query('type', 'all');
-        $search = $request->query('search', '');
-        $status = $request->query('status', 'all');
-
-        $bookings = $this->filteredBookingsQuery($month, $serviceType, $search, $status)
-            ->orderByDesc('duty_start_date')
-            ->orderByDesc('id')
-            ->get();
+        $filters = $this->resolveLedgerFilters($request);
+        $bookings = $this->filteredOrderedBookings($filters);
 
         $allStaff = Staff::where('is_active', true)->orderBy('name')->get();
         $allHospitals = Hospital::orderBy('name')->get();
+        $summary = $this->computeLedgerSummary($bookings);
 
-        $totalOfficeCharges = $bookings->sum(fn ($b) => (float) ($b->billing->office_charge ?? 0));
-        $totalCustomerBilling = $bookings->sum(fn ($b) => (float) ($b->billing->total_customer_charge ?? 0));
-        $totalCustomerPaid = $bookings->sum(fn ($b) => (float) ($b->billing->customer_paid_total ?? 0));
-        $totalStaffSalary = $bookings->sum(fn ($b) => (float) ($b->billing->total_staff_salary ?? 0));
-        $totalStaffPaid = $bookings->sum(fn ($b) => (float) ($b->billing->staff_paid_total ?? 0));
-
-        $availableMonths = ServiceBooking::query()
-            ->selectRaw('DISTINCT substr(duty_start_date, 1, 7) as month_key')
-            ->orderByDesc('month_key')
-            ->pluck('month_key')
-            ->filter()
-            ->values();
+        $availableMonths = $this->availableBookingMonths();
 
         return Inertia::render('Admin/Ledger/Index', [
             'bookings' => $bookings,
             'availableMonths' => $availableMonths,
-            'filters' => [
-                'month' => $month,
-                'type' => $serviceType,
-                'search' => $search,
-                'status' => $status,
-            ],
-            'summary' => [
-                'total_bookings' => $bookings->count(),
-                'office_charge_total' => $totalOfficeCharges,
-                'customer_billing_total' => $totalCustomerBilling,
-                'customer_paid_total' => $totalCustomerPaid,
-                'customer_due_total' => max(0, $totalCustomerBilling - $totalCustomerPaid),
-                'staff_salary_total' => $totalStaffSalary,
-                'staff_paid_total' => $totalStaffPaid,
-                'staff_due_total' => max(0, $totalStaffSalary - $totalStaffPaid),
-            ],
+            'filters' => $filters,
+            'summary' => $summary,
             'staffList' => $allStaff,
             'hospitalsList' => $allHospitals,
+        ]);
+    }
+
+    /**
+     * Render the clean HTML Blade print view for filtered duty ledger records.
+     */
+    public function print(Request $request): View
+    {
+        $filters = $this->resolveLedgerFilters($request);
+        $bookings = $this->filteredOrderedBookings($filters);
+        $summary = $this->computeLedgerSummary($bookings);
+
+        $rows = $bookings->map(function (ServiceBooking $booking): array {
+            $primaryContact = $booking->patient?->contacts?->first();
+            $billing = $booking->billing;
+
+            $officeCharge = (float) ($billing?->office_charge ?? 0);
+            $custTotal = (float) ($billing?->total_customer_charge ?? 0);
+            $custPaid = (float) ($billing?->customer_paid_total ?? 0);
+            $custDue = max(0, $custTotal - $custPaid);
+            $staffSalary = (float) ($billing?->total_staff_salary ?? 0);
+            $staffPaid = (float) ($billing?->staff_paid_total ?? 0);
+            $staffDue = max(0, $staffSalary - $staffPaid);
+
+            $shifts = $booking->shifts->map(function (DutyShift $shift): array {
+                return [
+                    'staff_name' => $shift->staff?->name ?? 'Unassigned',
+                    'staff_district' => $shift->staff?->district,
+                    'staff_phone' => $shift->staff?->phone,
+                    'duty_in' => $this->formatPrintDate($shift->duty_in_at),
+                    'duty_out' => $shift->duty_out_at ? $this->formatPrintDate($shift->duty_out_at) : 'Ongoing',
+                    'is_ongoing' => $shift->duty_out_at === null,
+                    'days_display' => $shift->duty_days_display ?: (($shift->duty_days_count ?? 1).' days'),
+                ];
+            })->values()->all();
+
+            return [
+                'start_date' => $this->formatPrintDate($booking->duty_start_date),
+                'booking_code' => $booking->booking_code,
+                'status' => $booking->status,
+                'service_type_label' => $this->formatServiceTypeLabel((string) $booking->service_type),
+                'care_of' => $booking->care_of,
+                'location_name' => $booking->location_name,
+                'ward' => $booking->ward,
+                'patient_name' => $booking->patient?->name ?? '-',
+                'patient_age' => $booking->patient?->age,
+                'patient_gender' => $booking->patient?->gender,
+                'contact_name' => $primaryContact?->name,
+                'contact_relationship' => $primaryContact?->relationship,
+                'contact_phone' => $primaryContact?->phone,
+                'contact_alt_phone' => $primaryContact?->alternate_phone,
+                'shifts' => $shifts,
+                'office_fee' => $this->formatInr($officeCharge),
+                'cust_billed' => $this->formatInr($custTotal),
+                'cust_paid' => $this->formatInr($custPaid),
+                'cust_due' => $this->formatInr($custDue),
+                'has_cust_due' => $custDue > 0,
+                'staff_salary' => $this->formatInr($staffSalary),
+                'staff_paid' => $this->formatInr($staffPaid),
+                'staff_due' => $this->formatInr($staffDue),
+                'has_staff_due' => $staffDue > 0,
+            ];
+        })->values()->all();
+
+        $formattedSummary = [
+            'total_bookings' => $summary['total_bookings'],
+            'office_charge_total' => $this->formatInr($summary['office_charge_total']),
+            'customer_billing_total' => $this->formatInr($summary['customer_billing_total']),
+            'customer_paid_total' => $this->formatInr($summary['customer_paid_total']),
+            'customer_due_total' => $this->formatInr($summary['customer_due_total']),
+            'staff_salary_total' => $this->formatInr($summary['staff_salary_total']),
+            'staff_paid_total' => $this->formatInr($summary['staff_paid_total']),
+            'staff_due_total' => $this->formatInr($summary['staff_due_total']),
+        ];
+
+        return view('print.ledger', [
+            'rows' => $rows,
+            'filters' => $filters,
+            'filterMeta' => $this->buildLedgerFilterSummary($filters),
+            'monthOptions' => $this->buildMonthOptions($this->availableBookingMonths(), $filters['month']),
+            'printAction' => route('admin.ledger.print'),
+            'summary' => $formattedSummary,
+            'backUrl' => $this->buildBackUrl('admin.ledger.index', $filters),
+            'generatedAt' => now()->format('d M Y, h:i A'),
         ]);
     }
 
@@ -81,14 +139,8 @@ class LedgerController extends Controller
      */
     public function exportCsv(Request $request): StreamedResponse
     {
-        $month = $request->query('month', 'all');
-        $serviceType = $request->query('type', 'all');
-        $search = $request->query('search', '');
-        $status = $request->query('status', 'all');
-
-        $bookings = $this->filteredBookingsQuery($month, $serviceType, $search, $status)
-            ->orderByDesc('duty_start_date')
-            ->get();
+        $filters = $this->resolveLedgerFilters($request);
+        $bookings = $this->filteredOrderedBookings($filters);
 
         $filename = 'karuthal-care-ledger-'.now()->format('Y-m-d').'.csv';
 
@@ -756,5 +808,123 @@ class LedgerController extends Controller
         }
 
         return $updates;
+    }
+
+    /**
+     * Extract normalized filter inputs for ledger listings, print views, and CSV export.
+     *
+     * @return array{month: string, type: string, search: string, status: string}
+     */
+    private function resolveLedgerFilters(Request $request): array
+    {
+        return [
+            'month' => (string) $request->query('month', 'all'),
+            'type' => (string) $request->query('type', 'all'),
+            'search' => (string) $request->query('search', ''),
+            'status' => (string) $request->query('status', 'all'),
+        ];
+    }
+
+    /**
+     * Fetch ordered bookings matching the resolved filters.
+     *
+     * @param  array{month: string, type: string, search: string, status: string}  $filters
+     * @return Collection<int, ServiceBooking>
+     */
+    private function filteredOrderedBookings(array $filters): Collection
+    {
+        return $this->filteredBookingsQuery(
+            $filters['month'],
+            $filters['type'],
+            $filters['search'],
+            $filters['status']
+        )
+            ->orderByDesc('duty_start_date')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    /**
+     * Compute aggregate financial totals across a filtered collection of bookings.
+     *
+     * @param  Collection<int, ServiceBooking>  $bookings
+     * @return array{
+     *     total_bookings: int,
+     *     office_charge_total: float,
+     *     customer_billing_total: float,
+     *     customer_paid_total: float,
+     *     customer_due_total: float,
+     *     staff_salary_total: float,
+     *     staff_paid_total: float,
+     *     staff_due_total: float
+     * }
+     */
+    private function computeLedgerSummary(Collection $bookings): array
+    {
+        $totalOfficeCharges = (float) $bookings->sum(fn ($b) => (float) ($b->billing->office_charge ?? 0));
+        $totalCustomerBilling = (float) $bookings->sum(fn ($b) => (float) ($b->billing->total_customer_charge ?? 0));
+        $totalCustomerPaid = (float) $bookings->sum(fn ($b) => (float) ($b->billing->customer_paid_total ?? 0));
+        $totalStaffSalary = (float) $bookings->sum(fn ($b) => (float) ($b->billing->total_staff_salary ?? 0));
+        $totalStaffPaid = (float) $bookings->sum(fn ($b) => (float) ($b->billing->staff_paid_total ?? 0));
+
+        return [
+            'total_bookings' => $bookings->count(),
+            'office_charge_total' => $totalOfficeCharges,
+            'customer_billing_total' => $totalCustomerBilling,
+            'customer_paid_total' => $totalCustomerPaid,
+            'customer_due_total' => max(0.0, $totalCustomerBilling - $totalCustomerPaid),
+            'staff_salary_total' => $totalStaffSalary,
+            'staff_paid_total' => $totalStaffPaid,
+            'staff_due_total' => max(0.0, $totalStaffSalary - $totalStaffPaid),
+        ];
+    }
+
+    /**
+     * Map internal service type keys to readable display labels.
+     */
+    private function formatServiceTypeLabel(string $serviceType): string
+    {
+        return match ($serviceType) {
+            'hospital_duty' => 'Hospital Duty',
+            'home_care' => 'Home Care',
+            'delivery_care' => 'Delivery Care',
+            'ambulance' => 'Ambulance',
+            default => ucwords(str_replace('_', ' ', $serviceType)),
+        };
+    }
+
+    /**
+     * Fetch distinct YYYY-MM month keys present in duty bookings.
+     *
+     * @return Collection<int, string>
+     */
+    private function availableBookingMonths(): Collection
+    {
+        return ServiceBooking::query()
+            ->selectRaw('DISTINCT substr(duty_start_date, 1, 7) as month_key')
+            ->orderByDesc('month_key')
+            ->pluck('month_key')
+            ->filter()
+            ->values();
+    }
+
+    /**
+     * Build a concise filter description line for print headers.
+     *
+     * @param  array{month: string, type: string, search: string, status: string}  $filters
+     */
+    private function buildLedgerFilterSummary(array $filters): string
+    {
+        $parts = [
+            'Period: '.$this->formatMonthLabel($filters['month']),
+            'Care Type: '.($filters['type'] === 'all' ? 'All' : $this->formatServiceTypeLabel($filters['type'])),
+            'Status: '.($filters['status'] === 'all' ? 'All' : ucfirst($filters['status'])),
+        ];
+
+        if ($filters['search'] !== '') {
+            $parts[] = 'Search: "'.$filters['search'].'"';
+        }
+
+        return implode(' • ', $parts);
     }
 }

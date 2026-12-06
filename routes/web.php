@@ -23,6 +23,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Ledger & Duty Management
     Route::get('/admin/ledger', [LedgerController::class, 'index'])->name('admin.ledger.index');
+    Route::get('/admin/ledger/print', [LedgerController::class, 'print'])->name('admin.ledger.print');
     Route::get('/admin/ledger/export', [LedgerController::class, 'exportCsv'])->name('admin.ledger.export');
     Route::post('/admin/ledger/bookings', [LedgerController::class, 'storeBooking'])->name('admin.ledger.store');
     Route::put('/admin/ledger/bookings/{booking}', [LedgerController::class, 'updateBooking'])->name('admin.ledger.update');
@@ -33,6 +34,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Accounting Journal
     Route::get('/admin/accounting', [AccountingController::class, 'index'])->name('admin.accounting.index');
+    Route::get('/admin/accounting/print', [AccountingController::class, 'print'])->name('admin.accounting.print');
     Route::get('/admin/accounting/export', [AccountingController::class, 'exportCsv'])->name('admin.accounting.export');
 
     // Staff Directory

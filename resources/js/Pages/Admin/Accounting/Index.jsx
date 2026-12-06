@@ -19,15 +19,19 @@ import {
     ChevronRight,
 } from 'lucide-react';
 
-export default function AccountingIndex({ entries, filters = {}, summary = {} }) {
+export default function AccountingIndex({ entries, monthOptions = [], filters = {}, summary = {} }) {
     const [search, setSearch] = useState(filters.search || '');
+    const [selectedMonth, setSelectedMonth] = useState(filters.month || 'all');
     const [selectedFlow, setSelectedFlow] = useState(filters.flow || 'all');
     const [selectedMethod, setSelectedMethod] = useState(filters.method || 'all');
 
-    const applyFilters = (newFlow, newMethod, newSearch) => {
+    const months = [{ key: 'all', label: 'All Dates' }, ...monthOptions];
+
+    const applyFilters = (newFlow, newMethod, newSearch, newMonth) => {
         router.get(
             '/admin/accounting',
             {
+                month: newMonth !== undefined ? newMonth : selectedMonth,
                 flow: newFlow !== undefined ? newFlow : selectedFlow,
                 method: newMethod !== undefined ? newMethod : selectedMethod,
                 search: newSearch !== undefined ? newSearch : search,
@@ -36,7 +40,9 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
         );
     };
 
-    const exportUrl = `/admin/accounting/export?flow=${encodeURIComponent(selectedFlow)}&method=${encodeURIComponent(selectedMethod)}&search=${encodeURIComponent(search)}`;
+    const filterQuery = `month=${encodeURIComponent(selectedMonth)}&flow=${encodeURIComponent(selectedFlow)}&method=${encodeURIComponent(selectedMethod)}&search=${encodeURIComponent(search)}`;
+    const exportUrl = `/admin/accounting/export?${filterQuery}`;
+    const printUrl = `/admin/accounting/print?${filterQuery}`;
 
     return (
         <AdminLayout
@@ -100,12 +106,38 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
                 </Card>
             </div>
 
+            {/* MONTH FILTER TABS */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-1.5 sm:p-2 mb-3.5 sm:mb-4 shadow-sm overflow-x-auto print:hidden">
+                <div className="flex space-x-1.5 min-w-max">
+                    {months.map((m) => {
+                        const isSelected = selectedMonth === m.key;
+                        return (
+                            <button
+                                key={m.key}
+                                type="button"
+                                onClick={() => {
+                                    setSelectedMonth(m.key);
+                                    applyFilters(selectedFlow, selectedMethod, search, m.key);
+                                }}
+                                className={`px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                                    isSelected
+                                        ? 'bg-blue-600 text-white shadow-sm'
+                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                                }`}
+                            >
+                                {m.label}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
             {/* FILTER BAR */}
             <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 mb-4 sm:mb-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 print:hidden">
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
-                        applyFilters(selectedFlow, selectedMethod, search);
+                        applyFilters(selectedFlow, selectedMethod, search, selectedMonth);
                     }}
                     className="flex items-center gap-2 w-full lg:max-w-md"
                 >
@@ -158,17 +190,19 @@ export default function AccountingIndex({ entries, filters = {}, summary = {} })
                         </Button>
                     </a>
 
-                    <Button variant="outline" size="sm" onClick={() => window.print()} className="w-full sm:w-auto">
-                        <Printer className="w-3.5 h-3.5" />
-                        <span>Print</span>
-                    </Button>
+                    <a href={printUrl} className="w-full sm:w-auto">
+                        <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto">
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>Print</span>
+                        </Button>
+                    </a>
                 </div>
             </div>
 
             {/* PRINT HEADER */}
             <PrintHeader
                 title="Accounting Cashbook & Journal"
-                meta={`Flow: ${selectedFlow === 'all' ? 'All' : selectedFlow} • Method: ${selectedMethod === 'all' ? 'All' : selectedMethod}`}
+                meta={`Period: ${selectedMonth === 'all' ? 'All Months' : (monthOptions.find((m) => m.key === selectedMonth)?.label || selectedMonth)} • Flow: ${selectedFlow === 'all' ? 'All' : selectedFlow} • Method: ${selectedMethod === 'all' ? 'All' : selectedMethod}`}
                 summaryItems={[
                     { label: 'Total Inflow (Cr)', value: formatCurrency(summary.total_inflow_credit) },
                     { label: 'Total Outflow (Dr)', value: formatCurrency(summary.total_outflow_debit) },
