@@ -7,7 +7,7 @@ import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
 import { Dialog } from '@/Components/ui/dialog';
 import { Input, Label, Select, Textarea } from '@/Components/ui/input';
-import { formatCurrency, formatDate, formatDateTime, toInputDate, toInputDateTime } from '@/lib/utils';
+import { formatCurrency, formatDate, toInputDate } from '@/lib/utils';
 import {
     Search,
     Phone,
@@ -50,19 +50,25 @@ function formatDaysLabel(days) {
     return `${n} ${n === 1 ? 'day' : 'days'}`;
 }
 
+function parseCalendarUtcMs(value) {
+    if (!value) return null;
+    const str = String(value).trim();
+    const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+        return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    }
+    const d = new Date(str);
+    if (Number.isNaN(d.getTime())) return null;
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
 function computeElapsedDays(inStr, outStr) {
-    if (!inStr || !outStr) return null;
-    const inDate = new Date(inStr);
-    const outDate = new Date(outStr);
-    if (Number.isNaN(inDate.getTime()) || Number.isNaN(outDate.getTime()) || outDate <= inDate) {
+    const inMs = parseCalendarUtcMs(inStr);
+    const outMs = parseCalendarUtcMs(outStr);
+    if (inMs === null || outMs === null || outMs <= inMs) {
         return null;
     }
-    const rawDays = (outDate.getTime() - inDate.getTime()) / (1000 * 60 * 60 * 24);
-    const roundedInt = Math.round(rawDays);
-    if (Math.abs(rawDays - roundedInt) <= 0.03 && roundedInt >= 1) {
-        return roundedInt;
-    }
-    return Math.max(0.1, Math.round(rawDays * 100) / 100);
+    return Math.round((outMs - inMs) / (1000 * 60 * 60 * 24));
 }
 
 function getShiftRateBasis(shift) {
@@ -146,11 +152,10 @@ export default function LedgerIndex({
         hospital_id: hospitalsList[0]?.id || '',
         ward: '',
         care_of: '',
-        duty_start_date: new Date().toISOString().split('T')[0],
+        duty_start_date: toInputDate(new Date()),
         duty_end_date: '',
         package_duration_days: '28',
         staff_id: staffList[0]?.id || '',
-        duty_in_time: '09:00',
         duty_days_display: '28 days',
         duty_days_count: '28',
         shift_salary: '23000',
@@ -185,7 +190,7 @@ export default function LedgerIndex({
     // 3. ADD SHIFT HANDOVER FORM
     const addShiftForm = useForm({
         staff_id: staffList[0]?.id || '',
-        duty_in_at: toInputDateTime(new Date()),
+        duty_in_at: toInputDate(new Date()),
         duty_out_at: '',
         duty_days_display: '7 days',
         duty_days_count: '7',
@@ -272,21 +277,21 @@ export default function LedgerIndex({
     const openAddShift = (booking) => {
         const prevShift = getPreviousShiftForBooking(booking);
         const { days: prevDays, salary: prevSalary, dailyRate: prevRate } = getShiftRateBasis(prevShift);
-        const nowInput = toInputDateTime(new Date());
+        const todayDate = toInputDate(new Date());
 
         let defaultDays = 7;
         let defaultSalary = 7000;
 
         if (prevShift && prevDays > 0) {
-            const prevInInput = toInputDateTime(prevShift.duty_in_at);
+            const prevInDate = toInputDate(prevShift.duty_in_at);
             const workedDays =
                 prevShift.shift_status === 'active' && !prevShift.duty_out_at
-                    ? computeElapsedDays(prevInInput, nowInput)
+                    ? computeElapsedDays(prevInDate, todayDate)
                     : null;
 
             defaultDays =
                 workedDays !== null && prevDays > workedDays
-                    ? Math.max(0.1, Math.round((prevDays - workedDays) * 100) / 100)
+                    ? Math.max(1, prevDays - workedDays)
                     : prevDays;
 
             defaultSalary = prevRate > 0 ? Math.round(defaultDays * prevRate) : prevSalary;
@@ -299,7 +304,7 @@ export default function LedgerIndex({
         setHandoverCustomized(false);
         addShiftForm.setData({
             staff_id: defaultReplacementStaffId,
-            duty_in_at: nowInput,
+            duty_in_at: todayDate,
             duty_out_at: '',
             duty_days_display: formatDaysLabel(defaultDays) || '7 days',
             duty_days_count: String(defaultDays),
@@ -323,7 +328,7 @@ export default function LedgerIndex({
     const handoverPrevBasis = getShiftRateBasis(handoverPrevShift);
     const handoverWorkedDays =
         handoverPrevShift && handoverPrevShift.shift_status === 'active' && !handoverPrevShift.duty_out_at
-            ? computeElapsedDays(toInputDateTime(handoverPrevShift.duty_in_at), addShiftForm.data.duty_in_at)
+            ? computeElapsedDays(toInputDate(handoverPrevShift.duty_in_at), addShiftForm.data.duty_in_at)
             : null;
     const handoverPrevAdjustedSalary =
         handoverWorkedDays !== null && handoverPrevBasis.dailyRate > 0
@@ -356,10 +361,10 @@ export default function LedgerIndex({
             !handoverPrevShift?.duty_out_at &&
             handoverPrevBasis.days > 0
         ) {
-            const workedDays = computeElapsedDays(toInputDateTime(handoverPrevShift.duty_in_at), value);
+            const workedDays = computeElapsedDays(toInputDate(handoverPrevShift.duty_in_at), value);
             const remainingDays =
                 workedDays !== null && handoverPrevBasis.days > workedDays
-                    ? Math.max(0.1, Math.round((handoverPrevBasis.days - workedDays) * 100) / 100)
+                    ? Math.max(1, handoverPrevBasis.days - workedDays)
                     : handoverPrevBasis.days;
             const updates = {
                 ...addShiftForm.data,
@@ -417,8 +422,8 @@ export default function LedgerIndex({
         setActiveShift(shift);
         editShiftForm.setData({
             staff_id: String(shift.staff_id || ''),
-            duty_in_at: toInputDateTime(shift.duty_in_at),
-            duty_out_at: toInputDateTime(shift.duty_out_at),
+            duty_in_at: toInputDate(shift.duty_in_at),
+            duty_out_at: toInputDate(shift.duty_out_at),
             duty_days_display: shift.duty_days_display || '',
             duty_days_count: String(shift.duty_days_count ?? 1),
             shift_salary: String(shift.shift_salary ?? 0),
@@ -775,10 +780,10 @@ export default function LedgerIndex({
 
                                         {latestShift && (
                                             <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-600">
-                                                <span><strong>In:</strong> {formatDateTime(latestShift.duty_in_at)}</span>
+                                                <span><strong>In:</strong> {formatDate(latestShift.duty_in_at)}</span>
                                                 <span>
                                                     <strong>Out:</strong>{' '}
-                                                    {latestShift.duty_out_at ? formatDateTime(latestShift.duty_out_at) : <span className="text-emerald-700 font-bold">Ongoing</span>}
+                                                    {latestShift.duty_out_at ? formatDate(latestShift.duty_out_at) : <span className="text-emerald-700 font-bold">Ongoing</span>}
                                                 </span>
                                             </div>
                                         )}
@@ -870,7 +875,7 @@ export default function LedgerIndex({
                                                                 </Badge>
                                                             </div>
                                                             <p className="text-[11px] text-slate-600">
-                                                                In: {formatDateTime(shift.duty_in_at)} &bull; Out: {shift.duty_out_at ? formatDateTime(shift.duty_out_at) : 'Ongoing'}
+                                                                In: {formatDate(shift.duty_in_at)} &bull; Out: {shift.duty_out_at ? formatDate(shift.duty_out_at) : 'Ongoing'}
                                                             </p>
                                                             <div className="pt-1.5 flex items-center justify-between border-t border-slate-200/70">
                                                                 <span className="font-bold text-slate-900">Salary: {formatCurrency(shift.shift_salary)}</span>
@@ -1059,10 +1064,10 @@ export default function LedgerIndex({
                                                     {latestShift ? (
                                                         <div className="space-y-0.5">
                                                             <p className="text-slate-700">
-                                                                <strong>In:</strong> {formatDateTime(latestShift.duty_in_at)}
+                                                                <strong>In:</strong> {formatDate(latestShift.duty_in_at)}
                                                             </p>
                                                             <p className="text-slate-600">
-                                                                <strong>Out:</strong> {latestShift.duty_out_at ? formatDateTime(latestShift.duty_out_at) : <span className="text-emerald-700 font-bold">Ongoing</span>}
+                                                                <strong>Out:</strong> {latestShift.duty_out_at ? formatDate(latestShift.duty_out_at) : <span className="text-emerald-700 font-bold">Ongoing</span>}
                                                             </p>
                                                         </div>
                                                     ) : (
@@ -1164,8 +1169,8 @@ export default function LedgerIndex({
                                                                                 </Badge>
                                                                             </div>
                                                                             <p className="text-[11px] text-slate-500">{shift.staff?.district || 'District'} &bull; {shift.staff?.phone}</p>
-                                                                            <p className="text-[10px] text-slate-600">In: {formatDateTime(shift.duty_in_at)}</p>
-                                                                            <p className="text-[10px] text-slate-600">Out: {shift.duty_out_at ? formatDateTime(shift.duty_out_at) : 'Ongoing'}</p>
+                                                                            <p className="text-[10px] text-slate-600">In: {formatDate(shift.duty_in_at)}</p>
+                                                                            <p className="text-[10px] text-slate-600">Out: {shift.duty_out_at ? formatDate(shift.duty_out_at) : 'Ongoing'}</p>
                                                                             <div className="pt-1.5 flex items-center justify-between border-t border-slate-200/70">
                                                                                 <span className="font-bold text-slate-900">Salary: {formatCurrency(shift.shift_salary)}</span>
                                                                                 <button
@@ -1313,7 +1318,7 @@ export default function LedgerIndex({
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <Label>C/O (Referrer)</Label>
                                 <Input value={newBookingForm.data.care_of} onChange={(e) => newBookingForm.setData('care_of', e.target.value)} placeholder="e.g. manu f ward" />
@@ -1321,10 +1326,6 @@ export default function LedgerIndex({
                             <div>
                                 <Label>Start Date *</Label>
                                 <Input type="date" required value={newBookingForm.data.duty_start_date} onChange={(e) => newBookingForm.setData('duty_start_date', e.target.value)} />
-                            </div>
-                            <div>
-                                <Label>Duty In Time</Label>
-                                <Input type="time" value={newBookingForm.data.duty_in_time} onChange={(e) => newBookingForm.setData('duty_in_time', e.target.value)} />
                             </div>
                         </div>
                     </div>
@@ -1575,23 +1576,23 @@ export default function LedgerIndex({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <Label>Duty In Date &amp; Time *</Label>
+                            <Label>Duty In Date *</Label>
                             <Input
-                                type="datetime-local"
+                                type="date"
                                 required
                                 value={addShiftForm.data.duty_in_at}
                                 onChange={(e) => handleAddShiftTimeChange('duty_in_at', e.target.value)}
                             />
                             {handoverPrevShift && (
                                 <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
-                                    Before Duty In: <span className="font-semibold text-slate-700">{formatDateTime(handoverPrevShift.duty_in_at)}</span>
+                                    Before Duty In: <span className="font-semibold text-slate-700">{formatDate(handoverPrevShift.duty_in_at)}</span>
                                 </p>
                             )}
                         </div>
                         <div>
-                            <Label>Duty Out Date &amp; Time</Label>
+                            <Label>Duty Out Date</Label>
                             <Input
-                                type="datetime-local"
+                                type="date"
                                 value={addShiftForm.data.duty_out_at}
                                 onChange={(e) => handleAddShiftTimeChange('duty_out_at', e.target.value)}
                             />
@@ -1718,26 +1719,26 @@ export default function LedgerIndex({
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <Label>Duty In *</Label>
+                                <Label>Duty In Date *</Label>
                                 <Input
-                                    type="datetime-local"
+                                    type="date"
                                     required
                                     value={editShiftForm.data.duty_in_at}
                                     onChange={(e) => handleEditShiftTimeChange('duty_in_at', e.target.value)}
                                 />
                                 <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
-                                    Before: <span className="font-semibold text-slate-700">{formatDateTime(activeShift.duty_in_at)}</span>
+                                    Before: <span className="font-semibold text-slate-700">{formatDate(activeShift.duty_in_at)}</span>
                                 </p>
                             </div>
                             <div>
-                                <Label>Duty Out</Label>
+                                <Label>Duty Out Date</Label>
                                 <Input
-                                    type="datetime-local"
+                                    type="date"
                                     value={editShiftForm.data.duty_out_at}
                                     onChange={(e) => handleEditShiftTimeChange('duty_out_at', e.target.value)}
                                 />
                                 <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
-                                    Before: <span className="font-semibold text-slate-700">{activeShift.duty_out_at ? formatDateTime(activeShift.duty_out_at) : 'Not set (Ongoing)'}</span>
+                                    Before: <span className="font-semibold text-slate-700">{activeShift.duty_out_at ? formatDate(activeShift.duty_out_at) : 'Not set (Ongoing)'}</span>
                                 </p>
                             </div>
                         </div>

@@ -432,7 +432,8 @@ class LedgerController extends Controller
         ]);
 
         DB::transaction(function () use ($validated, $booking) {
-            $dutyInAt = Carbon::parse($validated['duty_in_at']);
+            $dutyInAt = $this->normalizeShiftDateInput($validated['duty_in_at']);
+            $dutyOutAt = ! empty($validated['duty_out_at']) ? $this->normalizeShiftDateInput($validated['duty_out_at']) : null;
 
             if ($validated['close_previous_shift'] ?? true) {
                 $activeShifts = $booking->shifts()
@@ -468,11 +469,11 @@ class LedgerController extends Controller
                 'service_booking_id' => $booking->id,
                 'staff_id' => $validated['staff_id'],
                 'duty_in_at' => $dutyInAt,
-                'duty_out_at' => ! empty($validated['duty_out_at']) ? Carbon::parse($validated['duty_out_at']) : null,
+                'duty_out_at' => $dutyOutAt,
                 'duty_days_display' => $daysDisplay,
                 'duty_days_count' => $daysCount,
                 'duty_context' => $booking->service_type === 'home_care' ? 'home' : 'hospital',
-                'shift_status' => ! empty($validated['duty_out_at']) ? 'completed' : 'active',
+                'shift_status' => $dutyOutAt ? 'completed' : 'active',
                 'shift_salary' => $validated['shift_salary'],
                 'handover_notes' => $validated['handover_notes'] ?? 'Shift handover',
             ]);
@@ -530,8 +531,8 @@ class LedgerController extends Controller
         DB::transaction(function () use ($validated, $shift) {
             $shift->update([
                 'staff_id' => $validated['staff_id'],
-                'duty_in_at' => Carbon::parse($validated['duty_in_at']),
-                'duty_out_at' => ! empty($validated['duty_out_at']) ? Carbon::parse($validated['duty_out_at']) : null,
+                'duty_in_at' => $this->normalizeShiftDateInput($validated['duty_in_at']),
+                'duty_out_at' => ! empty($validated['duty_out_at']) ? $this->normalizeShiftDateInput($validated['duty_out_at']) : null,
                 'duty_days_display' => $validated['duty_days_display'] ?? $shift->duty_days_display,
                 'duty_days_count' => $validated['duty_days_count'] ?? $shift->duty_days_count,
                 'shift_salary' => $validated['shift_salary'],
@@ -708,6 +709,16 @@ class LedgerController extends Controller
         return 1.0;
     }
 
+    private function normalizeShiftDateInput(string $value): Carbon
+    {
+        $trimmed = trim($value);
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimmed)) {
+            return Carbon::parse($trimmed.' 09:00:00');
+        }
+
+        return Carbon::parse($trimmed);
+    }
+
     /**
      * Recalculate worked days and pro-rata salary for a shift being closed at dutyOut.
      *
@@ -719,21 +730,14 @@ class LedgerController extends Controller
             return [];
         }
 
-        $dutyIn = Carbon::parse($shift->duty_in_at);
-        if ($dutyOut->lte($dutyIn)) {
+        $inDay = Carbon::parse($shift->duty_in_at)->startOfDay();
+        $outDay = $dutyOut->copy()->startOfDay();
+        if ($outDay->lte($inDay)) {
             return [];
         }
 
-        $rawDays = $dutyIn->diffInSeconds($dutyOut) / 86400;
-        $roundedInt = (int) round($rawDays);
-        $elapsedDays = (abs($rawDays - $roundedInt) <= 0.03 && $roundedInt >= 1)
-            ? (float) $roundedInt
-            : max(0.1, round($rawDays, 2));
-
-        $displayNum = fmod($elapsedDays, 1.0) === 0.0
-            ? (string) (int) $elapsedDays
-            : (string) $elapsedDays;
-        $daysDisplay = $displayNum.' '.($elapsedDays === 1.0 ? 'day' : 'days');
+        $elapsedDays = (float) $inDay->diffInDays($outDay);
+        $daysDisplay = (int) $elapsedDays.' '.((int) $elapsedDays === 1 ? 'day' : 'days');
 
         $origDays = (float) $shift->duty_days_count;
         if ($origDays <= 0) {

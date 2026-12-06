@@ -377,5 +377,83 @@ class DutyLedgerTest extends TestCase
             'service_booking_id' => $booking->id,
             'total_staff_salary' => 20000,
         ]);
+
+        // Date-only shift update (without time component)
+        $secondShift = DutyShift::where('service_booking_id', $booking->id)
+            ->where('staff_id', $nurseB->id)
+            ->firstOrFail();
+
+        $this->actingAs($admin)->put("/admin/ledger/shifts/{$secondShift->id}", [
+            'staff_id' => $nurseB->id,
+            'duty_in_at' => '2026-04-07',
+            'duty_out_at' => '2026-04-12',
+            'duty_days_display' => '5 days',
+            'duty_days_count' => 5,
+            'shift_salary' => 5000,
+            'shift_status' => 'completed',
+        ])->assertRedirect();
+
+        $this->assertEquals('2026-04-07', $secondShift->fresh()->duty_in_at->format('Y-m-d'));
+        $this->assertEquals('2026-04-12', $secondShift->fresh()->duty_out_at->format('Y-m-d'));
+        $this->assertDatabaseHas('billing_accounts', [
+            'service_booking_id' => $booking->id,
+            'total_staff_salary' => 11000,
+        ]);
+    }
+
+    public function test_date_only_shift_handover_calculates_exact_calendar_days(): void
+    {
+        $admin = User::factory()->create();
+        $nurseA = Staff::create([
+            'name' => 'Date Nurse A',
+            'phone' => '9847000011',
+            'district' => 'Ernakulam',
+            'role_type' => 'staff_nurse',
+            'is_active' => true,
+        ]);
+        $nurseB = Staff::create([
+            'name' => 'Date Nurse B',
+            'phone' => '9847000012',
+            'district' => 'Ernakulam',
+            'role_type' => 'staff_nurse',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)->post('/admin/ledger/bookings', [
+            'patient_name' => 'Paul Thomas',
+            'patient_gender' => 'male',
+            'bystander_name' => 'Annie Paul',
+            'bystander_phone' => '9847123999',
+            'service_type' => 'hospital_duty',
+            'location_name' => 'GMC Kalamassery',
+            'duty_start_date' => '2026-05-01',
+            'staff_id' => $nurseA->id,
+            'duty_days_display' => '10 days',
+            'duty_days_count' => 10,
+            'shift_salary' => 10000,
+            'office_charge' => 1500,
+            'total_customer_charge' => 11500,
+        ])->assertRedirect('/admin/ledger');
+
+        $booking = ServiceBooking::where('care_of', null)->whereHas('patient', fn ($q) => $q->where('name', 'Paul Thomas'))->firstOrFail();
+
+        // Date-only handover on 2026-05-05 -> exact 4 days worked = 4000
+        $this->actingAs($admin)->post("/admin/ledger/bookings/{$booking->id}/shifts", [
+            'staff_id' => $nurseB->id,
+            'duty_in_at' => '2026-05-05',
+            'duty_days_display' => '6 days',
+            'duty_days_count' => 6,
+            'shift_salary' => 6000,
+            'close_previous_shift' => true,
+        ])->assertRedirect();
+
+        $firstShift = DutyShift::where('service_booking_id', $booking->id)->where('staff_id', $nurseA->id)->firstOrFail();
+        $this->assertEquals('4 days', $firstShift->duty_days_display);
+        $this->assertEquals(4.0, (float) $firstShift->duty_days_count);
+        $this->assertEquals(4000.0, (float) $firstShift->shift_salary);
+        $this->assertDatabaseHas('billing_accounts', [
+            'service_booking_id' => $booking->id,
+            'total_staff_salary' => 10000,
+        ]);
     }
 }
