@@ -435,12 +435,30 @@ class LedgerController extends Controller
             $dutyInAt = Carbon::parse($validated['duty_in_at']);
 
             if ($validated['close_previous_shift'] ?? true) {
-                $booking->shifts()
+                $activeShifts = $booking->shifts()
                     ->where('shift_status', 'active')
-                    ->update([
+                    ->get();
+
+                foreach ($activeShifts as $prevShift) {
+                    $hadOutTime = $prevShift->duty_out_at !== null;
+                    $prevDutyOut = $hadOutTime
+                        ? Carbon::parse($prevShift->duty_out_at)
+                        : $dutyInAt;
+
+                    $updates = [
                         'shift_status' => 'handed_over',
-                        'duty_out_at' => DB::raw("COALESCE(duty_out_at, '{$dutyInAt->toDateTimeString()}')"),
-                    ]);
+                        'duty_out_at' => $prevDutyOut,
+                    ];
+
+                    if (! $hadOutTime) {
+                        $updates = array_merge(
+                            $updates,
+                            $this->recalculateShiftMetricsFromDates($prevShift, $prevDutyOut)
+                        );
+                    }
+
+                    $prevShift->update($updates);
+                }
             }
 
             $daysDisplay = $validated['duty_days_display'] ?? 'Duty';
@@ -461,7 +479,9 @@ class LedgerController extends Controller
 
             $billing = $booking->billing;
             if ($billing) {
-                $billing->total_staff_salary = (float) $booking->shifts()->sum('shift_salary');
+                $billing->total_staff_salary = (float) $booking->shifts()
+                    ->where('shift_status', '!=', 'cancelled')
+                    ->sum('shift_salary');
                 $adv = (float) ($validated['staff_advance_paid'] ?? 0);
                 if ($adv > 0) {
                     $billing->staff_paid_total += $adv;
@@ -686,5 +706,51 @@ class LedgerController extends Controller
         }
 
         return 1.0;
+    }
+
+    /**
+     * Recalculate worked days and pro-rata salary for a shift being closed at dutyOut.
+     *
+     * @return array<string, float|string>
+     */
+    private function recalculateShiftMetricsFromDates(DutyShift $shift, Carbon $dutyOut): array
+    {
+        if (! $shift->duty_in_at) {
+            return [];
+        }
+
+        $dutyIn = Carbon::parse($shift->duty_in_at);
+        if ($dutyOut->lte($dutyIn)) {
+            return [];
+        }
+
+        $rawDays = $dutyIn->diffInSeconds($dutyOut) / 86400;
+        $roundedInt = (int) round($rawDays);
+        $elapsedDays = (abs($rawDays - $roundedInt) <= 0.03 && $roundedInt >= 1)
+            ? (float) $roundedInt
+            : max(0.1, round($rawDays, 2));
+
+        $displayNum = fmod($elapsedDays, 1.0) === 0.0
+            ? (string) (int) $elapsedDays
+            : (string) $elapsedDays;
+        $daysDisplay = $displayNum.' '.($elapsedDays === 1.0 ? 'day' : 'days');
+
+        $origDays = (float) $shift->duty_days_count;
+        if ($origDays <= 0) {
+            $origDays = $this->parseDaysFromDisplay($shift->duty_days_display);
+        }
+
+        $origSalary = (float) $shift->shift_salary;
+
+        $updates = [
+            'duty_days_count' => $elapsedDays,
+            'duty_days_display' => $daysDisplay,
+        ];
+
+        if ($origDays > 0 && $origSalary > 0) {
+            $updates['shift_salary'] = (float) round($elapsedDays * ($origSalary / $origDays));
+        }
+
+        return $updates;
     }
 }

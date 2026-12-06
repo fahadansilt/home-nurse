@@ -65,6 +65,24 @@ function computeElapsedDays(inStr, outStr) {
     return Math.max(0.1, Math.round(rawDays * 100) / 100);
 }
 
+function getShiftRateBasis(shift) {
+    if (!shift) {
+        return { days: 0, salary: 0, dailyRate: 0 };
+    }
+    const rawDays = Number(shift.duty_days_count);
+    const days = rawDays > 0 ? rawDays : parseDaysCountFromDisplay(shift.duty_days_display) || 1;
+    const salary = Number(shift.shift_salary || 0);
+    const dailyRate = days > 0 && salary > 0 ? salary / days : 0;
+    return { days, salary, dailyRate };
+}
+
+function getPreviousShiftForBooking(booking) {
+    const shifts = booking?.shifts || [];
+    const active = [...shifts].reverse().find((s) => s.shift_status === 'active');
+    if (active) return active;
+    return [...shifts].reverse().find((s) => s.shift_status !== 'cancelled') || null;
+}
+
 export default function LedgerIndex({
     bookings = [],
     availableMonths = [],
@@ -86,6 +104,7 @@ export default function LedgerIndex({
     const [isPaymentOpen, setIsPaymentOpen] = useState(false);
     const [activeBooking, setActiveBooking] = useState(null);
     const [activeShift, setActiveShift] = useState(null);
+    const [handoverCustomized, setHandoverCustomized] = useState(false);
 
     const toggleRow = (id) => {
         setExpandedRows((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -251,14 +270,40 @@ export default function LedgerIndex({
     };
 
     const openAddShift = (booking) => {
+        const prevShift = getPreviousShiftForBooking(booking);
+        const { days: prevDays, salary: prevSalary, dailyRate: prevRate } = getShiftRateBasis(prevShift);
+        const nowInput = toInputDateTime(new Date());
+
+        let defaultDays = 7;
+        let defaultSalary = 7000;
+
+        if (prevShift && prevDays > 0) {
+            const prevInInput = toInputDateTime(prevShift.duty_in_at);
+            const workedDays =
+                prevShift.shift_status === 'active' && !prevShift.duty_out_at
+                    ? computeElapsedDays(prevInInput, nowInput)
+                    : null;
+
+            defaultDays =
+                workedDays !== null && prevDays > workedDays
+                    ? Math.max(0.1, Math.round((prevDays - workedDays) * 100) / 100)
+                    : prevDays;
+
+            defaultSalary = prevRate > 0 ? Math.round(defaultDays * prevRate) : prevSalary;
+        }
+
+        const defaultReplacementStaffId =
+            staffList.find((s) => String(s.id) !== String(prevShift?.staff_id))?.id || staffList[0]?.id || '';
+
         setActiveBooking(booking);
+        setHandoverCustomized(false);
         addShiftForm.setData({
-            staff_id: staffList[0]?.id || '',
-            duty_in_at: toInputDateTime(new Date()),
+            staff_id: defaultReplacementStaffId,
+            duty_in_at: nowInput,
             duty_out_at: '',
-            duty_days_display: '7 days',
-            duty_days_count: '7',
-            shift_salary: '7000',
+            duty_days_display: formatDaysLabel(defaultDays) || '7 days',
+            duty_days_count: String(defaultDays),
+            shift_salary: String(defaultSalary),
             staff_advance_paid: '0',
             handover_notes: 'Shift handover',
             close_previous_shift: true,
@@ -272,6 +317,100 @@ export default function LedgerIndex({
         addShiftForm.post(`/admin/ledger/bookings/${activeBooking.id}/shifts`, {
             onSuccess: () => setIsAddShiftOpen(false),
         });
+    };
+
+    const handoverPrevShift = getPreviousShiftForBooking(activeBooking);
+    const handoverPrevBasis = getShiftRateBasis(handoverPrevShift);
+    const handoverWorkedDays =
+        handoverPrevShift && handoverPrevShift.shift_status === 'active' && !handoverPrevShift.duty_out_at
+            ? computeElapsedDays(toInputDateTime(handoverPrevShift.duty_in_at), addShiftForm.data.duty_in_at)
+            : null;
+    const handoverPrevAdjustedSalary =
+        handoverWorkedDays !== null && handoverPrevBasis.dailyRate > 0
+            ? Math.round(handoverWorkedDays * handoverPrevBasis.dailyRate)
+            : handoverPrevBasis.salary;
+
+    const handleAddShiftTimeChange = (field, value) => {
+        const nextIn = field === 'duty_in_at' ? value : addShiftForm.data.duty_in_at;
+        const nextOut = field === 'duty_out_at' ? value : addShiftForm.data.duty_out_at;
+        const elapsedDays = computeElapsedDays(nextIn, nextOut);
+
+        if (elapsedDays !== null) {
+            const updates = {
+                ...addShiftForm.data,
+                [field]: value,
+                duty_days_count: String(elapsedDays),
+                duty_days_display: formatDaysLabel(elapsedDays),
+            };
+            if (handoverPrevBasis.dailyRate > 0) {
+                updates.shift_salary = String(Math.round(elapsedDays * handoverPrevBasis.dailyRate));
+            }
+            addShiftForm.setData(updates);
+            return;
+        }
+
+        if (
+            field === 'duty_in_at' &&
+            !handoverCustomized &&
+            handoverPrevShift?.shift_status === 'active' &&
+            !handoverPrevShift?.duty_out_at &&
+            handoverPrevBasis.days > 0
+        ) {
+            const workedDays = computeElapsedDays(toInputDateTime(handoverPrevShift.duty_in_at), value);
+            const remainingDays =
+                workedDays !== null && handoverPrevBasis.days > workedDays
+                    ? Math.max(0.1, Math.round((handoverPrevBasis.days - workedDays) * 100) / 100)
+                    : handoverPrevBasis.days;
+            const updates = {
+                ...addShiftForm.data,
+                duty_in_at: value,
+                duty_days_count: String(remainingDays),
+                duty_days_display: formatDaysLabel(remainingDays),
+            };
+            if (handoverPrevBasis.dailyRate > 0) {
+                updates.shift_salary = String(Math.round(remainingDays * handoverPrevBasis.dailyRate));
+            }
+            addShiftForm.setData(updates);
+            return;
+        }
+
+        addShiftForm.setData(field, value);
+    };
+
+    const handleAddShiftDaysDisplayChange = (value) => {
+        setHandoverCustomized(true);
+        const parsed = parseDaysCountFromDisplay(value);
+        if (parsed !== null && parsed > 0) {
+            const updates = {
+                ...addShiftForm.data,
+                duty_days_display: value,
+                duty_days_count: String(parsed),
+            };
+            if (handoverPrevBasis.dailyRate > 0) {
+                updates.shift_salary = String(Math.round(parsed * handoverPrevBasis.dailyRate));
+            }
+            addShiftForm.setData(updates);
+        } else {
+            addShiftForm.setData('duty_days_display', value);
+        }
+    };
+
+    const handleAddShiftDaysCountChange = (value) => {
+        setHandoverCustomized(true);
+        const numDays = Number(value);
+        if (!Number.isNaN(numDays) && numDays > 0) {
+            const updates = {
+                ...addShiftForm.data,
+                duty_days_count: value,
+                duty_days_display: formatDaysLabel(numDays),
+            };
+            if (handoverPrevBasis.dailyRate > 0) {
+                updates.shift_salary = String(Math.round(numDays * handoverPrevBasis.dailyRate));
+            }
+            addShiftForm.setData(updates);
+        } else {
+            addShiftForm.setData('duty_days_count', value);
+        }
     };
 
     const openEditShift = (shift) => {
@@ -297,13 +436,8 @@ export default function LedgerIndex({
         });
     };
 
-    const originalShiftDays = activeShift
-        ? Number(activeShift.duty_days_count) > 0
-            ? Number(activeShift.duty_days_count)
-            : parseDaysCountFromDisplay(activeShift.duty_days_display) || 1
-        : 1;
-    const originalShiftSalary = activeShift ? Number(activeShift.shift_salary || 0) : 0;
-    const originalDailyRate = originalShiftDays > 0 ? originalShiftSalary / originalShiftDays : 0;
+    const { days: originalShiftDays, salary: originalShiftSalary, dailyRate: originalDailyRate } =
+        getShiftRateBasis(activeShift);
 
     const handleEditShiftTimeChange = (field, value) => {
         const nextIn = field === 'duty_in_at' ? value : editShiftForm.data.duty_in_at;
@@ -1396,6 +1530,33 @@ export default function LedgerIndex({
                 description={`Assign replacement nurse for ${activeBooking?.patient?.name} (${activeBooking?.location_name}).`}
             >
                 <form onSubmit={handleAddShift} className="space-y-4">
+                    {handoverPrevShift && (
+                        <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs space-y-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-semibold text-slate-800">
+                                    Before Basis: {handoverPrevShift.staff?.name || 'Nurse'} &bull; {handoverPrevBasis.days}{' '}
+                                    {handoverPrevBasis.days === 1 ? 'day' : 'days'} &bull; {formatCurrency(handoverPrevBasis.salary)}
+                                </span>
+                                {handoverPrevBasis.dailyRate > 0 && (
+                                    <span className="font-bold text-slate-700">
+                                        Rate: {formatCurrency(Math.round(handoverPrevBasis.dailyRate))}/day
+                                    </span>
+                                )}
+                            </div>
+                            {addShiftForm.data.close_previous_shift &&
+                                handoverPrevShift.shift_status === 'active' &&
+                                !handoverPrevShift.duty_out_at &&
+                                handoverWorkedDays !== null && (
+                                    <p className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5 font-medium">
+                                        Outgoing nurse adjusted: <strong>{handoverPrevShift.staff?.name}</strong> worked{' '}
+                                        <strong>{formatDaysLabel(handoverWorkedDays)}</strong> &rarr; salary updates from{' '}
+                                        <strong>{formatCurrency(handoverPrevBasis.salary)}</strong> to{' '}
+                                        <strong>{formatCurrency(handoverPrevAdjustedSalary)}</strong>
+                                    </p>
+                                )}
+                        </div>
+                    )}
+
                     <div>
                         <Label>Select Replacement Nurse *</Label>
                         <Select value={addShiftForm.data.staff_id} onChange={(e) => addShiftForm.setData('staff_id', e.target.value)}>
@@ -1405,34 +1566,87 @@ export default function LedgerIndex({
                                 </option>
                             ))}
                         </Select>
+                        {handoverPrevShift && (
+                            <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
+                                Before Nurse: <span className="font-semibold text-slate-700">{handoverPrevShift.staff?.name || '-'}</span>
+                            </p>
+                        )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <Label>Duty In Date &amp; Time *</Label>
-                            <Input type="datetime-local" required value={addShiftForm.data.duty_in_at} onChange={(e) => addShiftForm.setData('duty_in_at', e.target.value)} />
+                            <Input
+                                type="datetime-local"
+                                required
+                                value={addShiftForm.data.duty_in_at}
+                                onChange={(e) => handleAddShiftTimeChange('duty_in_at', e.target.value)}
+                            />
+                            {handoverPrevShift && (
+                                <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
+                                    Before Duty In: <span className="font-semibold text-slate-700">{formatDateTime(handoverPrevShift.duty_in_at)}</span>
+                                </p>
+                            )}
                         </div>
                         <div>
                             <Label>Duty Out Date &amp; Time</Label>
-                            <Input type="datetime-local" value={addShiftForm.data.duty_out_at} onChange={(e) => addShiftForm.setData('duty_out_at', e.target.value)} />
+                            <Input
+                                type="datetime-local"
+                                value={addShiftForm.data.duty_out_at}
+                                onChange={(e) => handleAddShiftTimeChange('duty_out_at', e.target.value)}
+                            />
                         </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <Label>Duty Days Display</Label>
-                            <Input value={addShiftForm.data.duty_days_display} onChange={(e) => addShiftForm.setData('duty_days_display', e.target.value)} placeholder="e.g. 15 days, 8 1/5 days" />
+                            <Input
+                                value={addShiftForm.data.duty_days_display}
+                                onChange={(e) => handleAddShiftDaysDisplayChange(e.target.value)}
+                                placeholder="e.g. 15 days, 8 1/5 days"
+                            />
+                            {handoverPrevShift && (
+                                <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
+                                    Before: <span className="font-semibold text-slate-700">{handoverPrevShift.duty_days_display || '-'}</span>
+                                </p>
+                            )}
                         </div>
                         <div>
                             <Label>Days Count (decimal)</Label>
-                            <Input type="number" step="0.1" value={addShiftForm.data.duty_days_count} onChange={(e) => addShiftForm.setData('duty_days_count', e.target.value)} />
+                            <Input
+                                type="number"
+                                step="0.01"
+                                min="0.1"
+                                value={addShiftForm.data.duty_days_count}
+                                onChange={(e) => handleAddShiftDaysCountChange(e.target.value)}
+                            />
+                            {handoverPrevShift && (
+                                <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
+                                    Before: <span className="font-semibold text-slate-700">{handoverPrevShift.duty_days_count ?? '-'}</span>
+                                </p>
+                            )}
                         </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <Label>Staff Shift Salary (₹) *</Label>
-                            <Input type="number" required value={addShiftForm.data.shift_salary} onChange={(e) => addShiftForm.setData('shift_salary', e.target.value)} className="font-bold text-purple-700" />
+                            <Input
+                                type="number"
+                                required
+                                value={addShiftForm.data.shift_salary}
+                                onChange={(e) => {
+                                    setHandoverCustomized(true);
+                                    addShiftForm.setData('shift_salary', e.target.value);
+                                }}
+                                className="font-bold text-slate-900"
+                            />
+                            {handoverPrevShift && (
+                                <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
+                                    Before: <span className="font-semibold text-slate-700">{formatCurrency(handoverPrevShift.shift_salary)}</span>
+                                </p>
+                            )}
                         </div>
                         <div>
                             <Label>Advance Cash (₹)</Label>

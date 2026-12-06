@@ -315,4 +315,67 @@ class DutyLedgerTest extends TestCase
         $this->assertDatabaseHas('patients', ['name' => 'Varghese Sr']);
         $this->assertDatabaseHas('service_bookings', ['care_of' => 'Website Lead']);
     }
+
+    public function test_shift_handover_recalculates_previous_active_shift_salary_from_before_rate(): void
+    {
+        $admin = User::factory()->create();
+        $nurseA = Staff::create([
+            'name' => 'Nurse Alpha',
+            'phone' => '9847000001',
+            'district' => 'Ernakulam',
+            'role_type' => 'staff_nurse',
+            'is_active' => true,
+        ]);
+        $nurseB = Staff::create([
+            'name' => 'Nurse Beta',
+            'phone' => '9847000002',
+            'district' => 'Thrissur',
+            'role_type' => 'staff_nurse',
+            'is_active' => true,
+        ]);
+
+        // Created for 20 days @ Rs 20,000 (Rs 1,000/day)
+        $this->actingAs($admin)->post('/admin/ledger/bookings', [
+            'patient_name' => 'Joseph Kurian',
+            'patient_gender' => 'male',
+            'bystander_name' => 'Mary Joseph',
+            'bystander_phone' => '9847123456',
+            'service_type' => 'home_care',
+            'location_name' => 'Aluva Home',
+            'duty_start_date' => '2026-04-01',
+            'staff_id' => $nurseA->id,
+            'duty_in_time' => '09:00',
+            'duty_days_display' => '20 days',
+            'duty_days_count' => 20,
+            'shift_salary' => 20000,
+            'office_charge' => 2000,
+            'total_customer_charge' => 22000,
+        ])->assertRedirect('/admin/ledger');
+
+        $booking = ServiceBooking::where('location_name', 'Aluva Home')->firstOrFail();
+
+        // Hand over after 6 days (2026-04-07 09:00) to Nurse B for the remaining 14 days
+        $this->actingAs($admin)->post("/admin/ledger/bookings/{$booking->id}/shifts", [
+            'staff_id' => $nurseB->id,
+            'duty_in_at' => '2026-04-07 09:00:00',
+            'duty_days_display' => '14 days',
+            'duty_days_count' => 14,
+            'shift_salary' => 14000,
+            'close_previous_shift' => true,
+        ])->assertRedirect();
+
+        $firstShift = DutyShift::where('service_booking_id', $booking->id)
+            ->where('staff_id', $nurseA->id)
+            ->firstOrFail();
+
+        $this->assertEquals('handed_over', $firstShift->shift_status);
+        $this->assertEquals('6 days', $firstShift->duty_days_display);
+        $this->assertEquals(6.0, (float) $firstShift->duty_days_count);
+        $this->assertEquals(6000.0, (float) $firstShift->shift_salary);
+
+        $this->assertDatabaseHas('billing_accounts', [
+            'service_booking_id' => $booking->id,
+            'total_staff_salary' => 20000,
+        ]);
+    }
 }
