@@ -572,4 +572,83 @@ class DutyLedgerTest extends TestCase
             ->assertDontSee('Previous Month GPay Receipt')
             ->assertDontSee('Excluded Cash Advance');
     }
+
+    public function test_closing_booking_early_recalculates_shift_and_prevents_bill_below_paid_amount(): void
+    {
+        $admin = User::factory()->create();
+        $nurse = Staff::create([
+            'name' => 'Early Close Nurse',
+            'phone' => '9847888999',
+            'district' => 'Ernakulam',
+            'role_type' => 'staff_nurse',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)->post('/admin/ledger/bookings', [
+            'patient_name' => 'Early Close Patient',
+            'patient_gender' => 'male',
+            'bystander_name' => 'Caregiver One',
+            'bystander_phone' => '9847777666',
+            'service_type' => 'home_care',
+            'location_name' => 'Kakkanad',
+            'duty_start_date' => '2026-07-01',
+            'package_duration_days' => 10,
+            'staff_id' => $nurse->id,
+            'duty_days_display' => '10 days',
+            'duty_days_count' => 10,
+            'shift_salary' => 10000,
+            'office_charge' => 2000,
+            'total_customer_charge' => 12000,
+            'customer_advance_paid' => 7000,
+        ])->assertRedirect('/admin/ledger');
+
+        $booking = ServiceBooking::whereHas('patient', fn ($q) => $q->where('name', 'Early Close Patient'))->firstOrFail();
+
+        // Trying to reduce Total Bill below already paid ₹7,000 must fail validation
+        $this->actingAs($admin)->from('/admin/ledger')->put("/admin/ledger/bookings/{$booking->id}", [
+            'patient_name' => 'Early Close Patient',
+            'patient_gender' => 'male',
+            'bystander_name' => 'Caregiver One',
+            'bystander_phone' => '9847777666',
+            'service_type' => 'home_care',
+            'location_name' => 'Kakkanad',
+            'duty_start_date' => '2026-07-01',
+            'duty_end_date' => '2026-07-05',
+            'status' => 'completed',
+            'total_customer_charge' => 5000,
+            'office_charge' => 2000,
+        ])->assertSessionHasErrors('total_customer_charge');
+
+        $this->assertDatabaseHas('billing_accounts', [
+            'service_booking_id' => $booking->id,
+            'total_customer_charge' => 12000,
+        ]);
+
+        // Closing after 4 days with total bill >= already paid (₹7,000) succeeds & recalculates active shift
+        $this->actingAs($admin)->put("/admin/ledger/bookings/{$booking->id}", [
+            'patient_name' => 'Early Close Patient',
+            'patient_gender' => 'male',
+            'bystander_name' => 'Caregiver One',
+            'bystander_phone' => '9847777666',
+            'service_type' => 'home_care',
+            'location_name' => 'Kakkanad',
+            'duty_start_date' => '2026-07-01',
+            'duty_end_date' => '2026-07-05',
+            'status' => 'completed',
+            'total_customer_charge' => 7000,
+            'office_charge' => 2000,
+        ])->assertRedirect();
+
+        $shift = DutyShift::where('service_booking_id', $booking->id)->firstOrFail();
+        $this->assertEquals('completed', $shift->shift_status);
+        $this->assertEquals(4.0, (float) $shift->duty_days_count);
+        $this->assertEquals('4 days', $shift->duty_days_display);
+        $this->assertEquals(4000.0, (float) $shift->shift_salary);
+
+        $this->assertDatabaseHas('billing_accounts', [
+            'service_booking_id' => $booking->id,
+            'total_customer_charge' => 7000,
+            'total_staff_salary' => 4000,
+        ]);
+    }
 }

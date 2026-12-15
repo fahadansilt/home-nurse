@@ -18,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -377,12 +378,19 @@ class LedgerController extends Controller
             'ward' => ['nullable', 'string', 'max:255'],
             'care_of' => ['nullable', 'string', 'max:255'],
             'duty_start_date' => ['required', 'date'],
-            'duty_end_date' => ['nullable', 'date'],
+            'duty_end_date' => ['nullable', 'date', 'after_or_equal:duty_start_date'],
             'status' => ['required', 'string', 'in:active,completed,cancelled'],
             'total_customer_charge' => ['required', 'numeric', 'min:0'],
             'office_charge' => ['required', 'numeric', 'min:0'],
             'remarks' => ['nullable', 'string', 'max:1000'],
         ]);
+
+        $billing = $booking->billing;
+        if ($billing && (float) $validated['total_customer_charge'] < (float) $billing->customer_paid_total) {
+            throw ValidationException::withMessages([
+                'total_customer_charge' => 'Total bill cannot be less than the already paid customer amount ('.$this->formatInr($billing->customer_paid_total).').',
+            ]);
+        }
 
         DB::transaction(function () use ($validated, $booking) {
             if ($booking->patient) {
@@ -429,23 +437,40 @@ class LedgerController extends Controller
             ]);
 
             if ($validated['status'] === 'completed') {
-                $booking->shifts()->where('shift_status', 'active')->update([
-                    'shift_status' => 'completed',
-                    'duty_out_at' => DB::raw('COALESCE(duty_out_at, CURRENT_TIMESTAMP)'),
-                ]);
+                $closeDate = ! empty($validated['duty_end_date'])
+                    ? $this->normalizeShiftDateInput($validated['duty_end_date'])
+                    : now();
+
+                $activeShifts = $booking->shifts()->where('shift_status', 'active')->get();
+                foreach ($activeShifts as $activeShift) {
+                    $dutyOut = $activeShift->duty_out_at
+                        ? Carbon::parse($activeShift->duty_out_at)
+                        : $closeDate;
+
+                    $recalculated = $this->recalculateShiftMetricsFromDates($activeShift, $dutyOut);
+                    $activeShift->update(array_merge([
+                        'shift_status' => 'completed',
+                        'duty_out_at' => $dutyOut,
+                    ], $recalculated));
+                }
             }
 
             $billing = $booking->billing;
             if ($billing) {
+                $totalStaffSalary = (float) $booking->shifts()
+                    ->where('shift_status', '!=', 'cancelled')
+                    ->sum('shift_salary');
+
                 $billing->update([
                     'total_customer_charge' => $validated['total_customer_charge'],
                     'office_charge' => $validated['office_charge'],
+                    'total_staff_salary' => $totalStaffSalary,
                     'billing_status' => $validated['status'] === 'cancelled'
                         ? 'cancelled'
                         : $this->resolveBillingStatus(
                             (float) $validated['total_customer_charge'],
                             (float) $billing->customer_paid_total,
-                            (float) $billing->total_staff_salary,
+                            $totalStaffSalary,
                             (float) $billing->staff_paid_total
                         ),
                 ]);

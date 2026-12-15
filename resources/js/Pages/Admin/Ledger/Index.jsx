@@ -89,6 +89,22 @@ function getPreviousShiftForBooking(booking) {
     return [...shifts].reverse().find((s) => s.shift_status !== 'cancelled') || null;
 }
 
+function getBookingBillBasis(booking) {
+    if (!booking) {
+        return { beforeBill: 0, beforeOfficeFee: 0, alreadyPaid: 0, plannedDays: 0, dailyBillRate: 0 };
+    }
+    const beforeBill = Number(booking.billing?.total_customer_charge || 0);
+    const beforeOfficeFee = Number(booking.billing?.office_charge || 0);
+    const alreadyPaid = Number(booking.billing?.customer_paid_total || 0);
+    const pkgDays = Number(booking.package_duration_days || 0);
+    const shiftDaysSum = (booking.shifts || [])
+        .filter((s) => s.shift_status !== 'cancelled')
+        .reduce((sum, s) => sum + (Number(s.duty_days_count) || parseDaysCountFromDisplay(s.duty_days_display) || 0), 0);
+    const plannedDays = pkgDays > 0 ? pkgDays : (shiftDaysSum > 0 ? shiftDaysSum : 28);
+    const dailyBillRate = plannedDays > 0 && beforeBill > 0 ? beforeBill / plannedDays : 0;
+    return { beforeBill, beforeOfficeFee, alreadyPaid, plannedDays, dailyBillRate };
+}
+
 export default function LedgerIndex({
     bookings = [],
     availableMonths = [],
@@ -259,9 +275,73 @@ export default function LedgerIndex({
         setIsEditBookingOpen(true);
     };
 
+    const bookingBillBasis = getBookingBillBasis(activeBooking);
+
+    const computeBookingDays = (startStr, endStr) => {
+        if (!startStr || !endStr) return null;
+        if (startStr === endStr) return 1;
+        return computeElapsedDays(startStr, endStr);
+    };
+
+    const actualBookingDays = computeBookingDays(editBookingForm.data.duty_start_date, editBookingForm.data.duty_end_date);
+    const proRataBookingBill =
+        actualBookingDays !== null && bookingBillBasis.dailyBillRate > 0
+            ? Math.round(actualBookingDays * bookingBillBasis.dailyBillRate)
+            : null;
+    const isBillClampedToPaid = proRataBookingBill !== null && proRataBookingBill < bookingBillBasis.alreadyPaid;
+    const isBillBelowPaid =
+        activeBooking !== null && Number(editBookingForm.data.total_customer_charge || 0) < bookingBillBasis.alreadyPaid;
+
+    const recalculateBookingDates = (nextStart, nextEnd, nextStatus) => {
+        const nextData = {
+            ...editBookingForm.data,
+            duty_start_date: nextStart,
+            duty_end_date: nextEnd,
+            status: nextStatus,
+        };
+        const days = computeBookingDays(nextStart, nextEnd);
+        if (days !== null && bookingBillBasis.dailyBillRate > 0) {
+            const proRata = Math.round(days * bookingBillBasis.dailyBillRate);
+            nextData.total_customer_charge = String(Math.max(bookingBillBasis.alreadyPaid, proRata));
+        }
+        editBookingForm.setData(nextData);
+    };
+
+    const handleEditBookingFieldChange = (field, value) => {
+        if (field === 'status') {
+            if (value === 'completed' && !editBookingForm.data.duty_end_date) {
+                recalculateBookingDates(editBookingForm.data.duty_start_date, toInputDate(new Date()), value);
+                return;
+            }
+            editBookingForm.setData('status', value);
+            return;
+        }
+
+        if (field === 'duty_end_date') {
+            if (!value) {
+                editBookingForm.setData({
+                    ...editBookingForm.data,
+                    duty_end_date: '',
+                    total_customer_charge: String(bookingBillBasis.beforeBill),
+                });
+                return;
+            }
+            recalculateBookingDates(editBookingForm.data.duty_start_date, value, editBookingForm.data.status);
+            return;
+        }
+
+        if (field === 'duty_start_date') {
+            if (editBookingForm.data.duty_end_date) {
+                recalculateBookingDates(value, editBookingForm.data.duty_end_date, editBookingForm.data.status);
+                return;
+            }
+            editBookingForm.setData('duty_start_date', value);
+        }
+    };
+
     const handleUpdateBooking = (e) => {
         e.preventDefault();
-        if (!activeBooking) return;
+        if (!activeBooking || isBillBelowPaid) return;
         editBookingForm.put(`/admin/ledger/bookings/${activeBooking.id}`, {
             onSuccess: () => setIsEditBookingOpen(false),
         });
@@ -1422,6 +1502,16 @@ export default function LedgerIndex({
                 maxWidth="max-w-2xl"
             >
                 <form onSubmit={handleUpdateBooking} className="space-y-4">
+                    <div className="rounded-xl bg-blue-50/80 border border-blue-200 px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-blue-900">
+                            Booked Basis: {bookingBillBasis.plannedDays} {bookingBillBasis.plannedDays === 1 ? 'day' : 'days'} &bull; Before Bill: {formatCurrency(bookingBillBasis.beforeBill)}
+                            {bookingBillBasis.dailyBillRate > 0 ? ` (${formatCurrency(Math.round(bookingBillBasis.dailyBillRate))}/day)` : ''}
+                        </span>
+                        <span className="font-bold text-emerald-700">
+                            Already Paid: {formatCurrency(bookingBillBasis.alreadyPaid)}
+                        </span>
+                    </div>
+
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
                             <Label>Patient Name *</Label>
@@ -1476,10 +1566,10 @@ export default function LedgerIndex({
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
                             <Label>Status *</Label>
-                            <Select value={editBookingForm.data.status} onChange={(e) => editBookingForm.setData('status', e.target.value)}>
+                            <Select value={editBookingForm.data.status} onChange={(e) => handleEditBookingFieldChange('status', e.target.value)}>
                                 <option value="active">Active</option>
                                 <option value="completed">Completed</option>
                                 <option value="cancelled">Cancelled</option>
@@ -1487,15 +1577,70 @@ export default function LedgerIndex({
                         </div>
                         <div>
                             <Label>Start Date *</Label>
-                            <Input type="date" required value={editBookingForm.data.duty_start_date} onChange={(e) => editBookingForm.setData('duty_start_date', e.target.value)} />
+                            <Input
+                                type="date"
+                                required
+                                value={editBookingForm.data.duty_start_date}
+                                onChange={(e) => handleEditBookingFieldChange('duty_start_date', e.target.value)}
+                            />
                         </div>
                         <div>
+                            <Label>End / Close Date</Label>
+                            <Input
+                                type="date"
+                                min={editBookingForm.data.duty_start_date || undefined}
+                                value={editBookingForm.data.duty_end_date}
+                                onChange={(e) => handleEditBookingFieldChange('duty_end_date', e.target.value)}
+                            />
+                            {actualBookingDays !== null && (
+                                <p className="text-[11px] sm:text-[10px] text-blue-700 font-semibold mt-1">
+                                    Actual Stay: {actualBookingDays} {actualBookingDays === 1 ? 'day' : 'days'}
+                                </p>
+                            )}
+                            {editBookingForm.errors.duty_end_date && (
+                                <p className="text-[11px] text-rose-600 font-semibold mt-1">{editBookingForm.errors.duty_end_date}</p>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
                             <Label>Total Bill (₹) *</Label>
-                            <Input type="number" required value={editBookingForm.data.total_customer_charge} onChange={(e) => editBookingForm.setData('total_customer_charge', e.target.value)} />
+                            <Input
+                                type="number"
+                                min={bookingBillBasis.alreadyPaid}
+                                required
+                                value={editBookingForm.data.total_customer_charge}
+                                onChange={(e) => editBookingForm.setData('total_customer_charge', e.target.value)}
+                            />
+                            <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
+                                Before: <span className="font-semibold text-slate-700">{formatCurrency(bookingBillBasis.beforeBill)}</span> &bull; Already Paid:{' '}
+                                <span className="font-semibold text-emerald-700">{formatCurrency(bookingBillBasis.alreadyPaid)}</span>
+                            </p>
+                            {isBillClampedToPaid && (
+                                <p className="text-[11px] sm:text-[10px] text-amber-700 font-semibold mt-0.5">
+                                    Pro-rata ({actualBookingDays}d) is {formatCurrency(proRataBookingBill)} — locked at already paid {formatCurrency(bookingBillBasis.alreadyPaid)}.
+                                </p>
+                            )}
+                            {(isBillBelowPaid || editBookingForm.errors.total_customer_charge) && (
+                                <p className="text-[11px] text-rose-600 font-semibold mt-1">
+                                    {editBookingForm.errors.total_customer_charge ||
+                                        `Total bill cannot be less than already paid amount (${formatCurrency(bookingBillBasis.alreadyPaid)}).`}
+                                </p>
+                            )}
                         </div>
                         <div>
                             <Label>Office Fee (₹) *</Label>
-                            <Input type="number" required value={editBookingForm.data.office_charge} onChange={(e) => editBookingForm.setData('office_charge', e.target.value)} />
+                            <Input
+                                type="number"
+                                min="0"
+                                required
+                                value={editBookingForm.data.office_charge}
+                                onChange={(e) => editBookingForm.setData('office_charge', e.target.value)}
+                            />
+                            <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
+                                Before: <span className="font-semibold text-slate-700">{formatCurrency(bookingBillBasis.beforeOfficeFee)}</span>
+                            </p>
                         </div>
                     </div>
 
@@ -1519,7 +1664,7 @@ export default function LedgerIndex({
                             <Button type="button" variant="outline" onClick={() => setIsEditBookingOpen(false)} className="w-full sm:w-auto">
                                 Cancel
                             </Button>
-                            <Button type="submit" disabled={editBookingForm.processing} className="w-full sm:w-auto">
+                            <Button type="submit" disabled={editBookingForm.processing || isBillBelowPaid} className="w-full sm:w-auto">
                                 {editBookingForm.processing ? 'Saving...' : 'Update Booking'}
                             </Button>
                         </div>
