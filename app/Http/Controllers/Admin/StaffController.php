@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Staff;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -79,12 +80,27 @@ class StaffController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        Staff::create([
+        $staff = Staff::create([
             ...$validated,
             'phone' => preg_replace('/[^0-9]/', '', $validated['phone']),
             'alternate_phone' => ! empty($validated['alternate_phone']) ? preg_replace('/[^0-9]/', '', $validated['alternate_phone']) : null,
             'is_active' => true,
         ]);
+
+        AuditLog::record(
+            action: 'staff.created',
+            module: 'staff',
+            description: "Added staff member {$staff->name} ({$staff->district})",
+            subject: $staff,
+            subjectLabel: $staff->name,
+            newValues: [
+                'name' => $staff->name,
+                'phone' => $staff->phone,
+                'district' => $staff->district,
+                'role_type' => $staff->role_type,
+            ],
+            request: $request,
+        );
 
         return redirect()->route('admin.staff.index')->with('success', 'Staff nurse added to directory!');
     }
@@ -102,11 +118,39 @@ class StaffController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $beforeState = [
+            'name' => $staff->name,
+            'phone' => $staff->phone,
+            'district' => $staff->district,
+            'role_type' => $staff->role_type,
+            'is_active' => $staff->is_active,
+        ];
+
         $staff->update([
             ...$validated,
             'phone' => preg_replace('/[^0-9]/', '', $validated['phone']),
             'alternate_phone' => ! empty($validated['alternate_phone']) ? preg_replace('/[^0-9]/', '', $validated['alternate_phone']) : null,
         ]);
+
+        $afterState = [
+            'name' => $staff->name,
+            'phone' => $staff->phone,
+            'district' => $staff->district,
+            'role_type' => $staff->role_type,
+            'is_active' => $staff->is_active,
+        ];
+        $diff = AuditLog::diffAttributes($beforeState, $afterState);
+
+        AuditLog::record(
+            action: 'staff.updated',
+            module: 'staff',
+            description: "Updated staff profile for {$staff->name}",
+            subject: $staff,
+            subjectLabel: $staff->name,
+            oldValues: $diff['old'],
+            newValues: $diff['new'],
+            request: $request,
+        );
 
         return redirect()->route('admin.staff.index')->with('success', "Staff details updated for {$staff->name}!");
     }

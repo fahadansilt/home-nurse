@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Admin\Concerns\InteractsWithPrintViews;
 use App\Http\Controllers\Controller;
 use App\Models\AccountingLedgerEntry;
+use App\Models\AuditLog;
 use App\Models\BillingAccount;
 use App\Models\DutyShift;
 use App\Models\Hospital;
@@ -61,7 +62,11 @@ class LedgerController extends Controller
         $summary = $this->computeLedgerSummary($bookings);
 
         $rows = $bookings->map(function (ServiceBooking $booking): array {
-            $primaryContact = $booking->patient?->contacts?->first();
+            $contacts = $booking->patient?->contacts ?? collect();
+            $primaryContact = $contacts->firstWhere('is_primary', true) ?? $contacts->first();
+            $relativeContact = $primaryContact
+                ? $contacts->first(fn (PatientContact $c) => $c->id !== $primaryContact->id)
+                : null;
             $billing = $booking->billing;
 
             $officeCharge = (float) ($billing?->office_charge ?? 0);
@@ -94,11 +99,14 @@ class LedgerController extends Controller
                 'ward' => $booking->ward,
                 'patient_name' => $booking->patient?->name ?? '-',
                 'patient_age' => $booking->patient?->age,
+                'patient_weight' => $booking->patient?->weight,
                 'patient_gender' => $booking->patient?->gender,
                 'contact_name' => $primaryContact?->name,
                 'contact_relationship' => $primaryContact?->relationship,
                 'contact_phone' => $primaryContact?->phone,
                 'contact_alt_phone' => $primaryContact?->alternate_phone,
+                'relative_name' => $relativeContact?->name,
+                'relative_phone' => $relativeContact?->phone,
                 'shifts' => $shifts,
                 'office_fee' => $this->formatInr($officeCharge),
                 'cust_billed' => $this->formatInr($custTotal),
@@ -214,10 +222,13 @@ class LedgerController extends Controller
             'patient_name' => ['required', 'string', 'max:255'],
             'patient_gender' => ['required', 'string', 'in:male,female,other'],
             'patient_age' => ['nullable', 'integer', 'min:0', 'max:130'],
+            'patient_weight' => ['nullable', 'numeric', 'min:1', 'max:500'],
             'patient_category' => ['nullable', 'string'],
             'bystander_name' => ['required', 'string', 'max:255'],
             'bystander_phone' => ['required', 'string', 'max:20'],
             'bystander_alt_phone' => ['nullable', 'string', 'max:20'],
+            'relative_name' => ['nullable', 'string', 'max:255'],
+            'relative_phone' => ['nullable', 'string', 'max:20'],
             'relationship' => ['nullable', 'string'],
             'service_type' => ['required', 'string', 'in:hospital_duty,home_care,delivery_care,ambulance'],
             'location_name' => ['required', 'string', 'max:255'],
@@ -239,30 +250,27 @@ class LedgerController extends Controller
             'remarks' => ['nullable', 'string'],
         ]);
 
-        DB::transaction(function () use ($validated) {
+        DB::transaction(function () use ($validated, $request) {
             $patient = Patient::create([
                 'name' => $validated['patient_name'],
                 'gender' => $validated['patient_gender'],
                 'age' => $validated['patient_age'] ?? null,
+                'weight' => $validated['patient_weight'] ?? null,
                 'category' => $validated['patient_category'] ?? 'general_care',
                 'city_area' => $validated['location_name'],
             ]);
 
-            PatientContact::create([
-                'patient_id' => $patient->id,
-                'name' => $validated['bystander_name'],
-                'relationship' => $validated['relationship'] ?? 'bystander',
-                'phone' => preg_replace('/[^0-9]/', '', $validated['bystander_phone']),
-                'alternate_phone' => ! empty($validated['bystander_alt_phone'])
-                    ? preg_replace('/[^0-9]/', '', $validated['bystander_alt_phone'])
-                    : null,
-                'is_primary' => true,
-            ]);
+            $this->syncPatientContacts($patient, $validated);
 
             $bookingCode = ServiceBooking::generateBookingCode($validated['duty_start_date']);
 
-            $daysDisplay = $validated['duty_days_display'] ?? ($validated['package_duration_days'] ? $validated['package_duration_days'].' days' : '1 day');
-            $daysCount = (float) ($validated['duty_days_count'] ?? $this->parseDaysFromDisplay($daysDisplay));
+            $daysCount = isset($validated['duty_days_count'])
+                ? (float) $validated['duty_days_count']
+                : $this->parseDaysFromDisplay($validated['duty_days_display'] ?? null);
+            $daysDisplay = isset($validated['duty_days_count'])
+                ? $this->formatDaysDisplay($daysCount)
+                : ($validated['duty_days_display'] ?? $this->formatDaysDisplay($daysCount));
+
             $packageDurationDays = $validated['package_duration_days'] ?? null;
             if ($daysCount > 0 && ($packageDurationDays === null || ((int) $packageDurationDays === 28 && $daysCount !== 28.0))) {
                 $packageDurationDays = max(1, (int) round($daysCount));
@@ -359,6 +367,24 @@ class LedgerController extends Controller
                     'reference_note' => 'Advance cash given to staff',
                 ]);
             }
+
+            AuditLog::record(
+                action: 'booking.created',
+                module: 'booking',
+                description: "Created duty booking {$booking->booking_code} for {$patient->name}",
+                subject: $booking,
+                subjectLabel: "{$booking->booking_code} • {$patient->name}",
+                newValues: [
+                    'booking_code' => $booking->booking_code,
+                    'patient_name' => $patient->name,
+                    'service_type' => $booking->service_type,
+                    'location_name' => $booking->location_name,
+                    'package_duration_days' => $booking->package_duration_days,
+                    'total_customer_charge' => (float) $validated['total_customer_charge'],
+                    'office_charge' => (float) $validated['office_charge'],
+                ],
+                request: $request,
+            );
         });
 
         return redirect()->route('admin.ledger.index')->with('success', 'New duty booking created and recorded in the ledger!');
@@ -373,9 +399,12 @@ class LedgerController extends Controller
             'patient_name' => ['required', 'string', 'max:255'],
             'patient_gender' => ['required', 'string', 'in:male,female,other'],
             'patient_age' => ['nullable', 'integer', 'min:0', 'max:130'],
+            'patient_weight' => ['nullable', 'numeric', 'min:1', 'max:500'],
             'bystander_name' => ['required', 'string', 'max:255'],
             'bystander_phone' => ['required', 'string', 'max:20'],
             'bystander_alt_phone' => ['nullable', 'string', 'max:20'],
+            'relative_name' => ['nullable', 'string', 'max:255'],
+            'relative_phone' => ['nullable', 'string', 'max:20'],
             'service_type' => ['required', 'string', 'in:hospital_duty,home_care,delivery_care,ambulance'],
             'location_name' => ['required', 'string', 'max:255'],
             'hospital_id' => ['nullable', 'exists:hospitals,id'],
@@ -396,36 +425,30 @@ class LedgerController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($validated, $booking) {
+        DB::transaction(function () use ($validated, $booking, $request) {
+            $beforeState = [
+                'patient_name' => $booking->patient?->name,
+                'patient_weight' => $booking->patient?->weight,
+                'service_type' => $booking->service_type,
+                'location_name' => $booking->location_name,
+                'ward' => $booking->ward,
+                'duty_start_date' => $booking->duty_start_date?->format('Y-m-d'),
+                'duty_end_date' => $booking->duty_end_date?->format('Y-m-d'),
+                'status' => $booking->status,
+                'total_customer_charge' => (float) ($booking->billing?->total_customer_charge ?? 0),
+                'office_charge' => (float) ($booking->billing?->office_charge ?? 0),
+            ];
+
             if ($booking->patient) {
                 $booking->patient->update([
                     'name' => $validated['patient_name'],
                     'gender' => $validated['patient_gender'],
                     'age' => $validated['patient_age'] ?? null,
+                    'weight' => $validated['patient_weight'] ?? null,
                     'city_area' => $validated['location_name'],
                 ]);
 
-                $primaryContact = $booking->patient->contacts()->first();
-                if ($primaryContact) {
-                    $primaryContact->update([
-                        'name' => $validated['bystander_name'],
-                        'phone' => preg_replace('/[^0-9]/', '', $validated['bystander_phone']),
-                        'alternate_phone' => ! empty($validated['bystander_alt_phone'])
-                            ? preg_replace('/[^0-9]/', '', $validated['bystander_alt_phone'])
-                            : null,
-                    ]);
-                } else {
-                    PatientContact::create([
-                        'patient_id' => $booking->patient->id,
-                        'name' => $validated['bystander_name'],
-                        'relationship' => 'bystander',
-                        'phone' => preg_replace('/[^0-9]/', '', $validated['bystander_phone']),
-                        'alternate_phone' => ! empty($validated['bystander_alt_phone'])
-                            ? preg_replace('/[^0-9]/', '', $validated['bystander_alt_phone'])
-                            : null,
-                        'is_primary' => true,
-                    ]);
-                }
+                $this->syncPatientContacts($booking->patient, $validated);
             }
 
             $booking->update([
@@ -479,6 +502,31 @@ class LedgerController extends Controller
                         ),
                 ]);
             }
+
+            $afterState = [
+                'patient_name' => $validated['patient_name'],
+                'patient_weight' => $validated['patient_weight'] ?? null,
+                'service_type' => $validated['service_type'],
+                'location_name' => $validated['location_name'],
+                'ward' => $validated['ward'] ?? null,
+                'duty_start_date' => $validated['duty_start_date'],
+                'duty_end_date' => $validated['duty_end_date'] ?? null,
+                'status' => $validated['status'],
+                'total_customer_charge' => (float) $validated['total_customer_charge'],
+                'office_charge' => (float) $validated['office_charge'],
+            ];
+            $diff = AuditLog::diffAttributes($beforeState, $afterState);
+
+            AuditLog::record(
+                action: 'booking.updated',
+                module: 'booking',
+                description: "Updated booking {$booking->booking_code} ({$validated['patient_name']})",
+                subject: $booking,
+                subjectLabel: "{$booking->booking_code} • {$validated['patient_name']}",
+                oldValues: $diff['old'],
+                newValues: $diff['new'],
+                request: $request,
+            );
         });
 
         return back()->with('success', "Booking {$booking->booking_code} updated successfully!");
@@ -487,10 +535,28 @@ class LedgerController extends Controller
     /**
      * Delete an erroneous booking record.
      */
-    public function destroyBooking(ServiceBooking $booking): RedirectResponse
+    public function destroyBooking(Request $request, ServiceBooking $booking): RedirectResponse
     {
         $code = $booking->booking_code;
+        $patientName = $booking->patient?->name ?? 'Patient';
+        $snapshot = [
+            'booking_code' => $code,
+            'patient_name' => $patientName,
+            'status' => $booking->status,
+            'total_customer_charge' => (float) ($booking->billing?->total_customer_charge ?? 0),
+        ];
+
         $booking->delete();
+
+        AuditLog::record(
+            action: 'booking.deleted',
+            module: 'booking',
+            description: "Deleted booking {$code} ({$patientName})",
+            subject: $booking,
+            subjectLabel: "{$code} • {$patientName}",
+            oldValues: $snapshot,
+            request: $request,
+        );
 
         return redirect()->route('admin.ledger.index')->with('success', "Booking {$code} removed from the ledger.");
     }
@@ -512,7 +578,7 @@ class LedgerController extends Controller
             'close_previous_shift' => ['nullable', 'boolean'],
         ]);
 
-        DB::transaction(function () use ($validated, $booking) {
+        DB::transaction(function () use ($validated, $booking, $request) {
             $dutyInAt = $this->normalizeShiftDateInput($validated['duty_in_at']);
             $dutyOutAt = ! empty($validated['duty_out_at']) ? $this->normalizeShiftDateInput($validated['duty_out_at']) : null;
 
@@ -543,8 +609,12 @@ class LedgerController extends Controller
                 }
             }
 
-            $daysDisplay = $validated['duty_days_display'] ?? 'Duty';
-            $daysCount = $validated['duty_days_count'] ?? $this->parseDaysFromDisplay($daysDisplay);
+            $daysCount = isset($validated['duty_days_count'])
+                ? (float) $validated['duty_days_count']
+                : $this->parseDaysFromDisplay($validated['duty_days_display'] ?? null);
+            $daysDisplay = isset($validated['duty_days_count'])
+                ? $this->formatDaysDisplay($daysCount)
+                : ($validated['duty_days_display'] ?? $this->formatDaysDisplay($daysCount));
 
             $shift = DutyShift::create([
                 'service_booking_id' => $booking->id,
@@ -588,6 +658,22 @@ class LedgerController extends Controller
                 );
                 $billing->save();
             }
+
+            $staffName = $shift->staff?->name ?? "Staff #{$shift->staff_id}";
+            AuditLog::record(
+                action: 'shift.added',
+                module: 'shift',
+                description: "Assigned shift to {$staffName} on {$booking->booking_code} ({$shift->duty_days_display})",
+                subject: $shift,
+                subjectLabel: "{$booking->booking_code} • {$staffName}",
+                newValues: [
+                    'staff_id' => $shift->staff_id,
+                    'duty_in_at' => $shift->duty_in_at?->format('Y-m-d'),
+                    'duty_days_display' => $shift->duty_days_display,
+                    'shift_salary' => (float) $shift->shift_salary,
+                ],
+                request: $request,
+            );
         });
 
         return back()->with('success', 'Staff handover shift added to booking!');
@@ -609,13 +695,29 @@ class LedgerController extends Controller
             'handover_notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        DB::transaction(function () use ($validated, $shift) {
+        DB::transaction(function () use ($validated, $shift, $request) {
+            $beforeState = [
+                'staff_id' => $shift->staff_id,
+                'duty_in_at' => $shift->duty_in_at?->format('Y-m-d'),
+                'duty_out_at' => $shift->duty_out_at?->format('Y-m-d'),
+                'duty_days_count' => (float) $shift->duty_days_count,
+                'shift_salary' => (float) $shift->shift_salary,
+                'shift_status' => $shift->shift_status,
+            ];
+
+            $nextDaysCount = isset($validated['duty_days_count'])
+                ? (float) $validated['duty_days_count']
+                : (! empty($validated['duty_days_display']) ? $this->parseDaysFromDisplay($validated['duty_days_display']) : (float) $shift->duty_days_count);
+            $nextDaysDisplay = isset($validated['duty_days_count'])
+                ? $this->formatDaysDisplay($nextDaysCount)
+                : ($validated['duty_days_display'] ?? $shift->duty_days_display);
+
             $shift->update([
                 'staff_id' => $validated['staff_id'],
                 'duty_in_at' => $this->normalizeShiftDateInput($validated['duty_in_at']),
                 'duty_out_at' => ! empty($validated['duty_out_at']) ? $this->normalizeShiftDateInput($validated['duty_out_at']) : null,
-                'duty_days_display' => $validated['duty_days_display'] ?? $shift->duty_days_display,
-                'duty_days_count' => $validated['duty_days_count'] ?? $shift->duty_days_count,
+                'duty_days_display' => $nextDaysDisplay,
+                'duty_days_count' => $nextDaysCount,
                 'shift_salary' => $validated['shift_salary'],
                 'shift_status' => $validated['shift_status'],
                 'handover_notes' => $validated['handover_notes'] ?? $shift->handover_notes,
@@ -637,6 +739,28 @@ class LedgerController extends Controller
                 );
                 $billing->save();
             }
+
+            $afterState = [
+                'staff_id' => $shift->staff_id,
+                'duty_in_at' => $shift->duty_in_at?->format('Y-m-d'),
+                'duty_out_at' => $shift->duty_out_at?->format('Y-m-d'),
+                'duty_days_count' => (float) $shift->duty_days_count,
+                'shift_salary' => (float) $shift->shift_salary,
+                'shift_status' => $shift->shift_status,
+            ];
+            $diff = AuditLog::diffAttributes($beforeState, $afterState);
+            $bookingCode = $booking?->booking_code ?? "Booking #{$shift->service_booking_id}";
+
+            AuditLog::record(
+                action: 'shift.updated',
+                module: 'shift',
+                description: "Updated shift on {$bookingCode} (status: {$shift->shift_status})",
+                subject: $shift,
+                subjectLabel: "{$bookingCode} • ".($shift->staff?->name ?? "Staff #{$shift->staff_id}"),
+                oldValues: $diff['old'],
+                newValues: $diff['new'],
+                request: $request,
+            );
         });
 
         return back()->with('success', 'Shift record updated and salary totals recalculated!');
@@ -662,11 +786,11 @@ class LedgerController extends Controller
             return back()->with('error', 'Billing account not found for this booking.');
         }
 
-        DB::transaction(function () use ($validated, $booking, $billing) {
+        DB::transaction(function () use ($validated, $booking, $billing, $request) {
             $isCustomerEntry = in_array($validated['entry_type'], ['CUSTOMER_ADVANCE', 'CUSTOMER_PAYMENT', 'OFFICE_COMMISSION']);
             $flowType = $isCustomerEntry ? 'CREDIT' : 'DEBIT';
 
-            AccountingLedgerEntry::create([
+            $entry = AccountingLedgerEntry::create([
                 'billing_account_id' => $billing->id,
                 'service_booking_id' => $booking->id,
                 'duty_shift_id' => $isCustomerEntry ? null : ($validated['duty_shift_id'] ?? null),
@@ -696,6 +820,22 @@ class LedgerController extends Controller
                 (float) $billing->staff_paid_total
             );
             $billing->save();
+
+            AuditLog::record(
+                action: 'payment.recorded',
+                module: 'payment',
+                description: "Recorded {$validated['entry_type']} of ".$this->formatInr($amount)." via {$validated['payment_method']} for {$booking->booking_code}",
+                subject: $entry,
+                subjectLabel: "{$booking->booking_code} • {$validated['entry_type']}",
+                newValues: [
+                    'entry_type' => $validated['entry_type'],
+                    'flow_type' => $flowType,
+                    'amount' => $amount,
+                    'payment_method' => $validated['payment_method'],
+                    'transaction_date' => $validated['transaction_date'],
+                ],
+                request: $request,
+            );
         });
 
         return back()->with('success', 'Payment transaction recorded in accounting journal!');
@@ -768,6 +908,16 @@ class LedgerController extends Controller
         }
 
         return 'pending';
+    }
+
+    /**
+     * Format numeric days into consistent singular/plural display text.
+     */
+    private function formatDaysDisplay(float $days): string
+    {
+        $clean = rtrim(rtrim(number_format($days, 2, '.', ''), '0'), '.');
+
+        return $clean.' '.($days === 1.0 ? 'day' : 'days');
     }
 
     /**
@@ -955,5 +1105,67 @@ class LedgerController extends Controller
         }
 
         return implode(' • ', $parts);
+    }
+
+    /**
+     * Create or update primary bystander and optional secondary relative contacts for a patient.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function syncPatientContacts(Patient $patient, array $validated): void
+    {
+        $primaryPhone = preg_replace('/[^0-9]/', '', (string) $validated['bystander_phone']);
+        $altPhone = ! empty($validated['bystander_alt_phone'])
+            ? preg_replace('/[^0-9]/', '', (string) $validated['bystander_alt_phone'])
+            : null;
+
+        $primaryContact = $patient->contacts()
+            ->orderByDesc('is_primary')
+            ->orderBy('id')
+            ->first();
+
+        if ($primaryContact) {
+            $primaryContact->update([
+                'name' => $validated['bystander_name'],
+                'phone' => $primaryPhone,
+                'alternate_phone' => $altPhone,
+            ]);
+        } else {
+            $primaryContact = PatientContact::create([
+                'patient_id' => $patient->id,
+                'name' => $validated['bystander_name'],
+                'relationship' => $validated['relationship'] ?? 'bystander',
+                'phone' => $primaryPhone,
+                'alternate_phone' => $altPhone,
+                'is_primary' => true,
+            ]);
+        }
+
+        $relativeName = trim((string) ($validated['relative_name'] ?? ''));
+        $relativePhone = preg_replace('/[^0-9]/', '', (string) ($validated['relative_phone'] ?? ''));
+
+        $relativeContact = $patient->contacts()
+            ->where('id', '!=', $primaryContact->id)
+            ->orderBy('id')
+            ->first();
+
+        if ($relativeName !== '' || $relativePhone !== '') {
+            if ($relativeContact) {
+                $relativeContact->update([
+                    'name' => $relativeName !== '' ? $relativeName : ($relativeContact->name ?: 'Relative'),
+                    'phone' => $relativePhone,
+                ]);
+            } else {
+                PatientContact::create([
+                    'patient_id' => $patient->id,
+                    'name' => $relativeName !== '' ? $relativeName : 'Relative',
+                    'relationship' => 'relative',
+                    'phone' => $relativePhone,
+                    'is_primary' => false,
+                ]);
+            }
+        } elseif ($relativeContact && $relativeContact->relationship === 'relative') {
+            $relativeContact->delete();
+        }
     }
 }

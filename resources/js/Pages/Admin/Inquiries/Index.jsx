@@ -32,6 +32,7 @@ export default function InquiriesIndex({ inquiries = [], staffList = [], filters
         ward: '',
         duty_start_date: new Date().toISOString().split('T')[0],
         staff_id: staffList[0]?.id || '',
+        duty_days_count: '28',
         duty_days_display: '28 days',
         shift_salary: '23000',
         office_charge: '2000',
@@ -61,6 +62,7 @@ export default function InquiriesIndex({ inquiries = [], staffList = [], filters
             ward: '',
             duty_start_date: inq.preferred_start_date ? String(inq.preferred_start_date).slice(0, 10) : new Date().toISOString().split('T')[0],
             staff_id: staffList[0]?.id || '',
+            duty_days_count: '28',
             duty_days_display: '28 days',
             shift_salary: '23000',
             office_charge: '2000',
@@ -287,8 +289,23 @@ export default function InquiriesIndex({ inquiries = [], staffList = [], filters
                             <Input type="date" required value={convertForm.data.duty_start_date} onChange={(e) => convertForm.setData('duty_start_date', e.target.value)} />
                         </div>
                         <div>
-                            <Label>Days</Label>
-                            <Input value={convertForm.data.duty_days_display} onChange={(e) => convertForm.setData('duty_days_display', e.target.value)} />
+                            <Label>Duty Days *</Label>
+                            <Input
+                                type="number"
+                                step="0.5"
+                                min="0.5"
+                                required
+                                value={convertForm.data.duty_days_count}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    const n = Number(val);
+                                    convertForm.setData({
+                                        ...convertForm.data,
+                                        duty_days_count: val,
+                                        duty_days_display: !Number.isNaN(n) && n > 0 ? `${n} ${n === 1 ? 'day' : 'days'}` : convertForm.data.duty_days_display,
+                                    });
+                                }}
+                            />
                         </div>
                     </div>
 

@@ -17,6 +17,7 @@ class Patient extends Model
         'name',
         'gender',
         'age',
+        'weight',
         'category',
         'city_area',
         'medical_notes',

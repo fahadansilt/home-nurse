@@ -16,6 +16,7 @@ import {
     ShieldCheck,
     PlusCircle,
     BookOpen,
+    History,
     CheckCircle2,
     AlertTriangle,
 } from 'lucide-react';
@@ -51,6 +52,7 @@ export default function AdminLayout({ children, title = 'Admin Portal', subtitle
             count: sidebarCounts?.newInquiries,
             countTone: 'bg-rose-500 text-white',
         },
+        { label: 'Audit Logs', href: '/admin/audit-logs', icon: History },
         { label: 'User Guide (Help)', href: '/admin/guide', icon: BookOpen },
     ];
 

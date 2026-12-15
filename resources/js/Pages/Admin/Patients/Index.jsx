@@ -23,6 +23,7 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
         name: '',
         gender: 'male',
         age: '',
+        weight: '',
         category: 'general_care',
         city_area: '',
         medical_notes: '',
@@ -53,6 +54,7 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
             name: p.name || '',
             gender: p.gender || 'unknown',
             age: p.age || '',
+            weight: p.weight ?? '',
             category: p.category || 'general_care',
             city_area: p.city_area || '',
             medical_notes: p.medical_notes || '',
@@ -320,7 +322,7 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
                         <Label>Patient Name *</Label>
                         <Input required value={editForm.data.name} onChange={(e) => editForm.setData('name', e.target.value)} />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-3 gap-3">
                         <div>
                             <Label>Gender</Label>
                             <Select value={editForm.data.gender} onChange={(e) => editForm.setData('gender', e.target.value)}>
@@ -333,6 +335,10 @@ export default function PatientsIndex({ patients = [], filters = {} }) {
                         <div>
                             <Label>Age</Label>
                             <Input type="number" value={editForm.data.age} onChange={(e) => editForm.setData('age', e.target.value)} />
+                        </div>
+                        <div>
+                            <Label>Weight (kg)</Label>
+                            <Input type="number" step="0.1" min="1" max="500" value={editForm.data.weight} onChange={(e) => editForm.setData('weight', e.target.value)} placeholder="kg" />
                         </div>
                     </div>
                     <div>

@@ -89,6 +89,15 @@ function getPreviousShiftForBooking(booking) {
     return [...shifts].reverse().find((s) => s.shift_status !== 'cancelled') || null;
 }
 
+function resolveBookingContacts(booking) {
+    const contacts = booking?.patient?.contacts || [];
+    const primaryContact = contacts.find((c) => c.is_primary) || contacts[0] || null;
+    const relativeContact = primaryContact
+        ? contacts.find((c) => c.id !== primaryContact.id) || null
+        : null;
+    return { primaryContact, relativeContact };
+}
+
 function getBookingBillBasis(booking) {
     if (!booking) {
         return { beforeBill: 0, beforeOfficeFee: 0, alreadyPaid: 0, plannedDays: 0, dailyBillRate: 0 };
@@ -160,10 +169,13 @@ export default function LedgerIndex({
         patient_name: '',
         patient_gender: 'male',
         patient_age: '',
+        patient_weight: '',
         patient_category: 'general_care',
         bystander_name: '',
         bystander_phone: '',
         bystander_alt_phone: '',
+        relative_name: '',
+        relative_phone: '',
         relationship: 'bystander',
         service_type: 'hospital_duty',
         location_name: 'Government Medical College (GMC)',
@@ -189,9 +201,12 @@ export default function LedgerIndex({
         patient_name: '',
         patient_gender: 'male',
         patient_age: '',
+        patient_weight: '',
         bystander_name: '',
         bystander_phone: '',
         bystander_alt_phone: '',
+        relative_name: '',
+        relative_phone: '',
         service_type: 'hospital_duty',
         location_name: '',
         hospital_id: '',
@@ -251,15 +266,18 @@ export default function LedgerIndex({
     };
 
     const openEditBooking = (booking) => {
-        const contact = booking.patient?.contacts?.[0];
+        const { primaryContact: contact, relativeContact } = resolveBookingContacts(booking);
         setActiveBooking(booking);
         editBookingForm.setData({
             patient_name: booking.patient?.name || '',
             patient_gender: booking.patient?.gender || 'male',
             patient_age: booking.patient?.age || '',
+            patient_weight: booking.patient?.weight ?? '',
             bystander_name: contact?.name || '',
             bystander_phone: contact?.phone || '',
             bystander_alt_phone: contact?.alternate_phone || '',
+            relative_name: relativeContact?.name || '',
+            relative_phone: relativeContact?.phone || '',
             service_type: booking.service_type || 'hospital_duty',
             location_name: booking.location_name || '',
             hospital_id: booking.hospital_id || '',
@@ -464,24 +482,6 @@ export default function LedgerIndex({
         addShiftForm.setData(field, value);
     };
 
-    const handleAddShiftDaysDisplayChange = (value) => {
-        setHandoverCustomized(true);
-        const parsed = parseDaysCountFromDisplay(value);
-        if (parsed !== null && parsed > 0) {
-            const updates = {
-                ...addShiftForm.data,
-                duty_days_display: value,
-                duty_days_count: String(parsed),
-            };
-            if (handoverPrevBasis.dailyRate > 0) {
-                updates.shift_salary = String(Math.round(parsed * handoverPrevBasis.dailyRate));
-            }
-            addShiftForm.setData(updates);
-        } else {
-            addShiftForm.setData('duty_days_display', value);
-        }
-    };
-
     const handleAddShiftDaysCountChange = (value) => {
         setHandoverCustomized(true);
         const numDays = Number(value);
@@ -501,13 +501,17 @@ export default function LedgerIndex({
     };
 
     const openEditShift = (shift) => {
+        const resolvedDays =
+            Number(shift.duty_days_count) > 0
+                ? Number(shift.duty_days_count)
+                : parseDaysCountFromDisplay(shift.duty_days_display) || 1;
         setActiveShift(shift);
         editShiftForm.setData({
             staff_id: String(shift.staff_id || ''),
             duty_in_at: toInputDate(shift.duty_in_at),
             duty_out_at: toInputDate(shift.duty_out_at),
-            duty_days_display: shift.duty_days_display || '',
-            duty_days_count: String(shift.duty_days_count ?? 1),
+            duty_days_display: formatDaysLabel(resolvedDays),
+            duty_days_count: String(resolvedDays),
             shift_salary: String(shift.shift_salary ?? 0),
             shift_status: shift.shift_status || 'active',
             handover_notes: shift.handover_notes || '',
@@ -767,7 +771,7 @@ export default function LedgerIndex({
                     </Card>
                 ) : (
                     bookings.map((b) => {
-                        const primaryContact = b.patient?.contacts?.[0];
+                        const { primaryContact, relativeContact } = resolveBookingContacts(b);
                         const shifts = b.shifts || [];
                         const latestShift = shifts[shifts.length - 1];
                         const isExpanded = !!expandedRows[b.id];
@@ -790,6 +794,7 @@ export default function LedgerIndex({
                                             <div className="flex items-center gap-1.5 flex-wrap">
                                                 <span className="font-extrabold text-base text-slate-900">{b.patient?.name}</span>
                                                 {b.patient?.age && <span className="text-xs text-slate-500">({b.patient.age}y)</span>}
+                                                {b.patient?.weight && <span className="text-xs text-slate-500">{b.patient.weight} kg</span>}
                                                 <span className="text-[10px] px-1.5 py-0.5 rounded uppercase font-bold bg-slate-100 text-slate-600">
                                                     {b.patient?.gender?.[0] || 'M'}
                                                 </span>
@@ -829,16 +834,33 @@ export default function LedgerIndex({
                                         </div>
 
                                         {primaryContact && (
-                                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
-                                                <span className="text-slate-600">
-                                                    <strong className="text-slate-800">{primaryContact.name}</strong> ({primaryContact.relationship})
-                                                </span>
-                                                <a
-                                                    href={`tel:${primaryContact.phone}`}
-                                                    className="inline-flex items-center gap-1 font-bold text-slate-800 bg-white border border-slate-200 px-2.5 py-1 rounded-lg text-xs hover:text-blue-700"
-                                                >
-                                                    <Phone className="w-3 h-3 text-slate-500" /> {primaryContact.phone}
-                                                </a>
+                                            <div className="space-y-1.5 pt-1.5 border-t border-slate-200/70">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="text-slate-600">
+                                                        <strong className="text-slate-800">{primaryContact.name}</strong> ({primaryContact.relationship})
+                                                    </span>
+                                                    <a
+                                                        href={`tel:${primaryContact.phone}`}
+                                                        className="inline-flex items-center gap-1 font-bold text-slate-800 bg-white border border-slate-200 px-2.5 py-1 rounded-lg text-xs hover:text-blue-700"
+                                                    >
+                                                        <Phone className="w-3 h-3 text-slate-500" /> {primaryContact.phone}
+                                                    </a>
+                                                </div>
+                                                {relativeContact && (
+                                                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                                        <span className="text-slate-500">
+                                                            Rel: <strong className="text-slate-700">{relativeContact.name}</strong>
+                                                        </span>
+                                                        {relativeContact.phone && (
+                                                            <a
+                                                                href={`tel:${relativeContact.phone}`}
+                                                                className="inline-flex items-center gap-1 font-semibold text-slate-700 hover:text-blue-700"
+                                                            >
+                                                                <Phone className="w-3 h-3 text-slate-400" /> {relativeContact.phone}
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
 
@@ -1043,7 +1065,7 @@ export default function LedgerIndex({
                                 </tr>
                             ) : (
                                 bookings.map((b) => {
-                                    const primaryContact = b.patient?.contacts?.[0];
+                                    const { primaryContact, relativeContact } = resolveBookingContacts(b);
                                     const shifts = b.shifts || [];
                                     const latestShift = shifts[shifts.length - 1];
                                     const isExpanded = !!expandedRows[b.id];
@@ -1097,9 +1119,10 @@ export default function LedgerIndex({
 
                                                 {/* Patient & Bystander Contacts */}
                                                 <td className="py-3 px-3 align-top">
-                                                    <div className="flex items-center space-x-1.5">
+                                                    <div className="flex items-center space-x-1.5 flex-wrap">
                                                         <span className="font-extrabold text-slate-900">{b.patient?.name}</span>
                                                         {b.patient?.age && <span className="text-[10px] text-slate-500">({b.patient.age}y)</span>}
+                                                        {b.patient?.weight && <span className="text-[10px] text-slate-500">{b.patient.weight} kg</span>}
                                                         <span className="text-[9px] px-1 rounded uppercase font-bold bg-slate-100 text-slate-600">
                                                             {b.patient?.gender?.[0] || 'M'}
                                                         </span>
@@ -1115,6 +1138,12 @@ export default function LedgerIndex({
                                                             </a>
                                                             {primaryContact.alternate_phone && (
                                                                 <span className="block text-[10px] text-slate-400">Alt: {primaryContact.alternate_phone}</span>
+                                                            )}
+                                                            {relativeContact && (
+                                                                <span className="block text-[10px] text-slate-500 mt-0.5">
+                                                                    Rel: {relativeContact.name}
+                                                                    {relativeContact.phone ? ` • ${relativeContact.phone}` : ''}
+                                                                </span>
                                                             )}
                                                         </div>
                                                     )}
@@ -1342,7 +1371,7 @@ export default function LedgerIndex({
                 <form onSubmit={handleCreateBooking} className="space-y-4">
                     <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">1. Patient Details</h4>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                             <div>
                                 <Label>Patient Name *</Label>
                                 <Input required value={newBookingForm.data.patient_name} onChange={(e) => newBookingForm.setData('patient_name', e.target.value)} placeholder="Patient Full Name" />
@@ -1358,6 +1387,10 @@ export default function LedgerIndex({
                             <div>
                                 <Label>Age</Label>
                                 <Input type="number" value={newBookingForm.data.patient_age} onChange={(e) => newBookingForm.setData('patient_age', e.target.value)} placeholder="Age (years)" />
+                            </div>
+                            <div>
+                                <Label>Weight (kg)</Label>
+                                <Input type="number" step="0.1" min="1" max="500" value={newBookingForm.data.patient_weight} onChange={(e) => newBookingForm.setData('patient_weight', e.target.value)} placeholder="e.g. 65" />
                             </div>
                         </div>
                     </div>
@@ -1376,6 +1409,16 @@ export default function LedgerIndex({
                             <div>
                                 <Label>Alternate Phone</Label>
                                 <Input type="tel" value={newBookingForm.data.bystander_alt_phone} onChange={(e) => newBookingForm.setData('bystander_alt_phone', e.target.value)} placeholder="Secondary phone" />
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <div>
+                                <Label>Relative Name</Label>
+                                <Input value={newBookingForm.data.relative_name} onChange={(e) => newBookingForm.setData('relative_name', e.target.value)} placeholder="Optional relative / family name" />
+                            </div>
+                            <div>
+                                <Label>Relative Phone</Label>
+                                <Input type="tel" value={newBookingForm.data.relative_phone} onChange={(e) => newBookingForm.setData('relative_phone', e.target.value)} placeholder="Relative 10-digit phone" />
                             </div>
                         </div>
                     </div>
@@ -1416,7 +1459,7 @@ export default function LedgerIndex({
 
                     <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">4. Nurse Assignment &amp; Accounting</h4>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <Label>Assign Staff Nurse *</Label>
                                 <Select value={newBookingForm.data.staff_id} onChange={(e) => newBookingForm.setData('staff_id', e.target.value)}>
@@ -1428,31 +1471,12 @@ export default function LedgerIndex({
                                 </Select>
                             </div>
                             <div>
-                                <Label>Duty Duration Display</Label>
-                                <Input
-                                    value={newBookingForm.data.duty_days_display}
-                                    onChange={(e) => {
-                                        const val = e.target.value;
-                                        const parsed = parseDaysCountFromDisplay(val);
-                                        newBookingForm.setData({
-                                            ...newBookingForm.data,
-                                            duty_days_display: val,
-                                            duty_days_count: parsed !== null ? String(parsed) : newBookingForm.data.duty_days_count,
-                                            package_duration_days:
-                                                parsed !== null && parsed > 0
-                                                    ? String(Math.max(1, Math.round(parsed)))
-                                                    : newBookingForm.data.package_duration_days,
-                                        });
-                                    }}
-                                    placeholder="e.g. 28 days, 8 1/5 days"
-                                />
-                            </div>
-                            <div>
-                                <Label>Days Count (Basis)</Label>
+                                <Label>Duty Days *</Label>
                                 <Input
                                     type="number"
-                                    step="0.1"
-                                    min="0.1"
+                                    step="0.5"
+                                    min="0.5"
+                                    required
                                     value={newBookingForm.data.duty_days_count}
                                     onChange={(e) => {
                                         const val = e.target.value;
@@ -1467,6 +1491,7 @@ export default function LedgerIndex({
                                                     : newBookingForm.data.package_duration_days,
                                         });
                                     }}
+                                    placeholder="e.g. 28, 15, 2"
                                 />
                             </div>
                         </div>
@@ -1520,7 +1545,7 @@ export default function LedgerIndex({
                         </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                         <div>
                             <Label>Patient Name *</Label>
                             <Input required value={editBookingForm.data.patient_name} onChange={(e) => editBookingForm.setData('patient_name', e.target.value)} />
@@ -1537,6 +1562,10 @@ export default function LedgerIndex({
                             <Label>Age</Label>
                             <Input type="number" value={editBookingForm.data.patient_age} onChange={(e) => editBookingForm.setData('patient_age', e.target.value)} />
                         </div>
+                        <div>
+                            <Label>Weight (kg)</Label>
+                            <Input type="number" step="0.1" min="1" max="500" value={editBookingForm.data.patient_weight} onChange={(e) => editBookingForm.setData('patient_weight', e.target.value)} placeholder="e.g. 65" />
+                        </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1551,6 +1580,17 @@ export default function LedgerIndex({
                         <div>
                             <Label>Alternate Phone</Label>
                             <Input value={editBookingForm.data.bystander_alt_phone} onChange={(e) => editBookingForm.setData('bystander_alt_phone', e.target.value)} />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <Label>Relative Name</Label>
+                            <Input value={editBookingForm.data.relative_name} onChange={(e) => editBookingForm.setData('relative_name', e.target.value)} placeholder="Optional relative / family name" />
+                        </div>
+                        <div>
+                            <Label>Relative Phone</Label>
+                            <Input type="tel" value={editBookingForm.data.relative_phone} onChange={(e) => editBookingForm.setData('relative_phone', e.target.value)} placeholder="Relative 10-digit phone" />
                         </div>
                     </div>
 
@@ -1756,38 +1796,23 @@ export default function LedgerIndex({
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                            <Label>Duty Days Display</Label>
-                            <Input
-                                value={addShiftForm.data.duty_days_display}
-                                onChange={(e) => handleAddShiftDaysDisplayChange(e.target.value)}
-                                placeholder="e.g. 15 days, 8 1/5 days"
-                            />
-                            {handoverPrevShift && (
-                                <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
-                                    Before: <span className="font-semibold text-slate-700">{handoverPrevShift.duty_days_display || '-'}</span>
-                                </p>
-                            )}
-                        </div>
-                        <div>
-                            <Label>Days Count (decimal)</Label>
+                            <Label>Duty Days *</Label>
                             <Input
                                 type="number"
-                                step="0.01"
-                                min="0.1"
+                                step="0.5"
+                                min="0.5"
+                                required
                                 value={addShiftForm.data.duty_days_count}
                                 onChange={(e) => handleAddShiftDaysCountChange(e.target.value)}
                             />
                             {handoverPrevShift && (
                                 <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
-                                    Before: <span className="font-semibold text-slate-700">{handoverPrevShift.duty_days_count ?? '-'}</span>
+                                    Before: <span className="font-semibold text-slate-700">{handoverPrevShift.duty_days_display || `${handoverPrevShift.duty_days_count ?? '-'} days`}</span>
                                 </p>
                             )}
                         </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
                         <div>
                             <Label>Staff Shift Salary (₹) *</Label>
                             <Input
@@ -1833,7 +1858,7 @@ export default function LedgerIndex({
                 open={isEditShiftOpen && !!activeShift}
                 onClose={() => setIsEditShiftOpen(false)}
                 title="Update / Complete Staff Shift"
-                description="Changing Duty In or Out automatically recalculates Days Count and Shift Salary from the original rate."
+                description="Changing Duty In or Out automatically recalculates Duty Days and Shift Salary from the original rate."
             >
                 {activeShift && (
                     <form onSubmit={handleUpdateShift} className="space-y-4">
@@ -1900,27 +1925,19 @@ export default function LedgerIndex({
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <Label>Days Display</Label>
-                                <Input
-                                    value={editShiftForm.data.duty_days_display}
-                                    onChange={(e) => editShiftForm.setData('duty_days_display', e.target.value)}
-                                />
-                                <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
-                                    Before: <span className="font-semibold text-slate-700">{activeShift.duty_days_display || '-'}</span>
-                                </p>
-                            </div>
-                            <div>
-                                <Label>Days Count</Label>
+                                <Label>Duty Days *</Label>
                                 <Input
                                     type="number"
-                                    step="0.01"
+                                    step="0.5"
+                                    min="0.5"
+                                    required
                                     value={editShiftForm.data.duty_days_count}
                                     onChange={(e) => handleEditShiftDaysChange(e.target.value)}
                                 />
                                 <p className="text-[11px] sm:text-[10px] text-slate-500 mt-1">
-                                    Before: <span className="font-semibold text-slate-700">{activeShift.duty_days_count ?? '-'}</span>
+                                    Before: <span className="font-semibold text-slate-700">{activeShift.duty_days_display || `${activeShift.duty_days_count ?? '-'} days`}</span>
                                 </p>
                             </div>
                             <div>

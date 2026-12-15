@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AccountingController;
+use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GuideController;
 use App\Http\Controllers\Admin\InquiryController;
@@ -51,6 +52,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/admin/inquiries', [InquiryController::class, 'index'])->name('admin.inquiries.index');
     Route::patch('/admin/inquiries/{inquiry}/status', [InquiryController::class, 'updateStatus'])->name('admin.inquiries.status');
     Route::post('/admin/inquiries/{inquiry}/convert', [InquiryController::class, 'convertToBooking'])->name('admin.inquiries.convert');
+
+    // Audit Logs
+    Route::get('/admin/audit-logs', [AuditLogController::class, 'index'])->name('admin.audit-logs.index');
 
     // User Guide
     Route::get('/admin/guide', [GuideController::class, 'index'])->name('admin.guide.index');

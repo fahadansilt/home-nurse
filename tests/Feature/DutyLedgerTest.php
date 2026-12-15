@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\DutyShift;
 use App\Models\Hospital;
 use App\Models\Patient;
@@ -28,6 +29,7 @@ class DutyLedgerTest extends TestCase
         $this->get('/admin/staff')->assertRedirect('/login');
         $this->get('/admin/patients')->assertRedirect('/login');
         $this->get('/admin/inquiries')->assertRedirect('/login');
+        $this->get('/admin/audit-logs')->assertRedirect('/login');
         $this->get('/admin/guide')->assertRedirect('/login');
     }
 
@@ -42,6 +44,7 @@ class DutyLedgerTest extends TestCase
         $this->actingAs($admin)->get('/admin/staff')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/patients')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/inquiries')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/audit-logs')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/guide')->assertStatus(200);
     }
 
@@ -682,5 +685,200 @@ class DutyLedgerTest extends TestCase
 
         $booking = ServiceBooking::whereHas('patient', fn ($q) => $q->where('name', 'Two Day Patient'))->firstOrFail();
         $this->assertEquals(2, (int) $booking->package_duration_days);
+    }
+
+    public function test_relative_name_and_phone_can_be_saved_and_updated_via_booking_modals(): void
+    {
+        $admin = User::factory()->create();
+        $nurse = Staff::create([
+            'name' => 'Relative Modal Nurse',
+            'phone' => '9847333444',
+            'district' => 'Ernakulam',
+            'role_type' => 'staff_nurse',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)->post('/admin/ledger/bookings', [
+            'patient_name' => 'Relative Test Patient',
+            'patient_gender' => 'male',
+            'bystander_name' => 'Primary Bystander',
+            'bystander_phone' => '9847000111',
+            'relative_name' => 'Suresh Kumar',
+            'relative_phone' => '9847000222',
+            'service_type' => 'home_care',
+            'location_name' => 'Edappally',
+            'duty_start_date' => '2026-09-01',
+            'staff_id' => $nurse->id,
+            'duty_days_display' => '5 days',
+            'duty_days_count' => 5,
+            'shift_salary' => 5000,
+            'office_charge' => 1000,
+            'total_customer_charge' => 6000,
+        ])->assertRedirect('/admin/ledger');
+
+        $booking = ServiceBooking::whereHas('patient', fn ($q) => $q->where('name', 'Relative Test Patient'))->firstOrFail();
+
+        $this->assertDatabaseHas('patient_contacts', [
+            'patient_id' => $booking->patient_id,
+            'name' => 'Suresh Kumar',
+            'relationship' => 'relative',
+            'phone' => '9847000222',
+            'is_primary' => false,
+        ]);
+
+        $this->actingAs($admin)->put("/admin/ledger/bookings/{$booking->id}", [
+            'patient_name' => 'Relative Test Patient',
+            'patient_gender' => 'male',
+            'bystander_name' => 'Primary Bystander',
+            'bystander_phone' => '9847000111',
+            'relative_name' => 'Ramesh Kumar',
+            'relative_phone' => '9847000333',
+            'service_type' => 'home_care',
+            'location_name' => 'Edappally',
+            'duty_start_date' => '2026-09-01',
+            'status' => 'active',
+            'total_customer_charge' => 6000,
+            'office_charge' => 1000,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('patient_contacts', [
+            'patient_id' => $booking->patient_id,
+            'name' => 'Ramesh Kumar',
+            'relationship' => 'relative',
+            'phone' => '9847000333',
+            'is_primary' => false,
+        ]);
+
+        $this->actingAs($admin)->get('/admin/ledger/print?month=2026-09')
+            ->assertStatus(200)
+            ->assertSee('Ramesh Kumar')
+            ->assertSee('9847000333');
+    }
+
+    public function test_patient_weight_is_saved_updated_and_printed(): void
+    {
+        $admin = User::factory()->create();
+        $nurse = Staff::create([
+            'name' => 'Weight Nurse',
+            'phone' => '9847666555',
+            'district' => 'Ernakulam',
+            'role_type' => 'staff_nurse',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)->post('/admin/ledger/bookings', [
+            'patient_name' => 'Weight Test Patient',
+            'patient_gender' => 'female',
+            'patient_age' => 70,
+            'patient_weight' => 64.5,
+            'bystander_name' => 'Weight Bystander',
+            'bystander_phone' => '9847000444',
+            'service_type' => 'hospital_duty',
+            'location_name' => 'GMC Kalamassery',
+            'duty_start_date' => '2026-10-01',
+            'staff_id' => $nurse->id,
+            'duty_days_display' => '5 days',
+            'duty_days_count' => 5,
+            'shift_salary' => 5000,
+            'office_charge' => 1000,
+            'total_customer_charge' => 6000,
+        ])->assertRedirect('/admin/ledger');
+
+        $booking = ServiceBooking::whereHas('patient', fn ($q) => $q->where('name', 'Weight Test Patient'))->firstOrFail();
+
+        $this->assertDatabaseHas('patients', [
+            'id' => $booking->patient_id,
+            'weight' => 64.5,
+        ]);
+
+        $this->actingAs($admin)->put("/admin/ledger/bookings/{$booking->id}", [
+            'patient_name' => 'Weight Test Patient',
+            'patient_gender' => 'female',
+            'patient_age' => 70,
+            'patient_weight' => 62,
+            'bystander_name' => 'Weight Bystander',
+            'bystander_phone' => '9847000444',
+            'service_type' => 'hospital_duty',
+            'location_name' => 'GMC Kalamassery',
+            'duty_start_date' => '2026-10-01',
+            'status' => 'active',
+            'total_customer_charge' => 6000,
+            'office_charge' => 1000,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('patients', [
+            'id' => $booking->patient_id,
+            'weight' => 62.0,
+        ]);
+
+        $this->actingAs($admin)->get('/admin/ledger/print?month=2026-10')
+            ->assertStatus(200)
+            ->assertSee('62 kg');
+    }
+
+    public function test_admin_actions_record_audit_logs_and_are_filterable(): void
+    {
+        $admin = User::factory()->create(['name' => 'Audit Admin']);
+        $nurse = Staff::create([
+            'name' => 'Audit Nurse',
+            'phone' => '9847999000',
+            'district' => 'Ernakulam',
+            'role_type' => 'staff_nurse',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)->post('/admin/ledger/bookings', [
+            'patient_name' => 'Audit Patient',
+            'patient_gender' => 'male',
+            'bystander_name' => 'Audit Bystander',
+            'bystander_phone' => '9847000777',
+            'service_type' => 'hospital_duty',
+            'location_name' => 'GMC Kalamassery',
+            'duty_start_date' => '2026-11-01',
+            'staff_id' => $nurse->id,
+            'duty_days_display' => '5 days',
+            'duty_days_count' => 5,
+            'shift_salary' => 5000,
+            'office_charge' => 1000,
+            'total_customer_charge' => 6000,
+        ])->assertRedirect('/admin/ledger');
+
+        $booking = ServiceBooking::whereHas('patient', fn ($q) => $q->where('name', 'Audit Patient'))->firstOrFail();
+
+        $this->actingAs($admin)->put("/admin/ledger/bookings/{$booking->id}", [
+            'patient_name' => 'Audit Patient',
+            'patient_gender' => 'male',
+            'bystander_name' => 'Audit Bystander',
+            'bystander_phone' => '9847000777',
+            'service_type' => 'hospital_duty',
+            'location_name' => 'GMC Kalamassery',
+            'ward' => 'ICU 2',
+            'duty_start_date' => '2026-11-01',
+            'duty_end_date' => '2026-11-06',
+            'status' => 'completed',
+            'total_customer_charge' => 5500,
+            'office_charge' => 1000,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $admin->id,
+            'user_name' => 'Audit Admin',
+            'action' => 'booking.created',
+            'module' => 'booking',
+            'auditable_type' => 'ServiceBooking',
+            'auditable_id' => $booking->id,
+        ]);
+
+        $updateLog = AuditLog::where('action', 'booking.updated')
+            ->where('auditable_id', $booking->id)
+            ->firstOrFail();
+
+        $this->assertSame('active', $updateLog->old_values['status']);
+        $this->assertSame('completed', $updateLog->new_values['status']);
+        $this->assertSame(5500, (int) $updateLog->new_values['total_customer_charge']);
+        $this->assertArrayNotHasKey('location_name', $updateLog->new_values);
+
+        $this->actingAs($admin)->get('/admin/audit-logs?module=booking&search=Audit%20Patient')
+            ->assertStatus(200);
     }
 }

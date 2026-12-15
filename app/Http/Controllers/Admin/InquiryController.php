@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AccountingLedgerEntry;
+use App\Models\AuditLog;
 use App\Models\BillingAccount;
 use App\Models\DutyShift;
 use App\Models\Hospital;
@@ -51,9 +52,22 @@ class InquiryController extends Controller
             'status' => ['required', 'string', 'in:new,contacted,converted,closed'],
         ]);
 
+        $oldStatus = $inquiry->status;
+
         $inquiry->update([
             'status' => $validated['status'],
         ]);
+
+        AuditLog::record(
+            action: 'inquiry.status_updated',
+            module: 'inquiry',
+            description: "Updated inquiry #{$inquiry->id} ({$inquiry->name}) status from {$oldStatus} to {$validated['status']}",
+            subject: $inquiry,
+            subjectLabel: "Inquiry #{$inquiry->id} • {$inquiry->name}",
+            oldValues: ['status' => $oldStatus],
+            newValues: ['status' => $validated['status']],
+            request: $request,
+        );
 
         return back()->with('success', 'Inquiry status updated!');
     }
@@ -75,13 +89,14 @@ class InquiryController extends Controller
             'duty_start_date' => ['required', 'date'],
             'staff_id' => ['required', 'exists:staff,id'],
             'duty_days_display' => ['nullable', 'string', 'max:100'],
+            'duty_days_count' => ['nullable', 'numeric', 'min:0.1'],
             'shift_salary' => ['required', 'numeric', 'min:0'],
             'office_charge' => ['required', 'numeric', 'min:0'],
             'total_customer_charge' => ['required', 'numeric', 'min:0'],
             'customer_advance_paid' => ['nullable', 'numeric', 'min:0'],
         ]);
 
-        DB::transaction(function () use ($validated, $inquiry) {
+        DB::transaction(function () use ($validated, $inquiry, $request) {
             $patient = Patient::create([
                 'name' => $validated['patient_name'],
                 'gender' => $validated['patient_gender'],
@@ -101,6 +116,9 @@ class InquiryController extends Controller
 
             $bookingCode = ServiceBooking::generateBookingCode($validated['duty_start_date']);
 
+            $daysCount = isset($validated['duty_days_count']) ? (float) $validated['duty_days_count'] : 28.0;
+            $formattedDays = rtrim(rtrim(number_format($daysCount, 2, '.', ''), '0'), '.').' '.($daysCount === 1.0 ? 'day' : 'days');
+
             $booking = ServiceBooking::create([
                 'booking_code' => $bookingCode,
                 'patient_id' => $patient->id,
@@ -109,7 +127,7 @@ class InquiryController extends Controller
                 'ward' => $validated['ward'] ?? null,
                 'care_of' => 'Website Lead',
                 'duty_start_date' => $validated['duty_start_date'],
-                'package_duration_days' => 28,
+                'package_duration_days' => max(1, (int) round($daysCount)),
                 'status' => 'active',
                 'remarks' => $inquiry->message,
             ]);
@@ -157,8 +175,8 @@ class InquiryController extends Controller
                 'service_booking_id' => $booking->id,
                 'staff_id' => $validated['staff_id'],
                 'duty_in_at' => Carbon::parse($validated['duty_start_date'].' 09:00:00'),
-                'duty_days_display' => $validated['duty_days_display'] ?? '1 day',
-                'duty_days_count' => 1.0,
+                'duty_days_display' => $validated['duty_days_display'] ?? $formattedDays,
+                'duty_days_count' => $daysCount,
                 'duty_context' => $validated['service_type'] === 'home_care' ? 'home' : 'hospital',
                 'shift_status' => 'active',
                 'shift_salary' => $shiftSalary,
@@ -166,6 +184,21 @@ class InquiryController extends Controller
             ]);
 
             $inquiry->update(['status' => 'converted']);
+
+            AuditLog::record(
+                action: 'inquiry.converted',
+                module: 'inquiry',
+                description: "Converted inquiry #{$inquiry->id} ({$inquiry->name}) into booking {$booking->booking_code}",
+                subject: $booking,
+                subjectLabel: "{$booking->booking_code} • {$patient->name}",
+                newValues: [
+                    'inquiry_id' => $inquiry->id,
+                    'booking_code' => $booking->booking_code,
+                    'patient_name' => $patient->name,
+                    'total_customer_charge' => (float) $validated['total_customer_charge'],
+                ],
+                request: $request,
+            );
         });
 
         return redirect()->route('admin.ledger.index')->with('success', 'Inquiry converted into an active Duty Booking!');

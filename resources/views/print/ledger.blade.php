@@ -88,6 +88,9 @@
                             @elseif (! empty($row['patient_gender']))
                                 ({{ strtoupper(substr($row['patient_gender'], 0, 1)) }})
                             @endif
+                            @if (! empty($row['patient_weight']))
+                                &bull; {{ rtrim(rtrim(number_format((float) $row['patient_weight'], 1, '.', ''), '0'), '.') }} kg
+                            @endif
                         </span>
                         @if (! empty($row['contact_name']) || ! empty($row['contact_phone']))
                             <span class="cell-sub">
@@ -102,6 +105,14 @@
                         @endif
                         @if (! empty($row['contact_alt_phone']))
                             <span class="cell-sub">Alt: {{ $row['contact_alt_phone'] }}</span>
+                        @endif
+                        @if (! empty($row['relative_name']) || ! empty($row['relative_phone']))
+                            <span class="cell-sub">
+                                Rel: {{ $row['relative_name'] ?: 'Relative' }}
+                                @if (! empty($row['relative_phone']))
+                                    &bull; {{ $row['relative_phone'] }}
+                                @endif
+                            </span>
                         @endif
                     </td>
                     <td>
