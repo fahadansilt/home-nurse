@@ -1438,6 +1438,10 @@ export default function LedgerIndex({
                                             ...newBookingForm.data,
                                             duty_days_display: val,
                                             duty_days_count: parsed !== null ? String(parsed) : newBookingForm.data.duty_days_count,
+                                            package_duration_days:
+                                                parsed !== null && parsed > 0
+                                                    ? String(Math.max(1, Math.round(parsed)))
+                                                    : newBookingForm.data.package_duration_days,
                                         });
                                     }}
                                     placeholder="e.g. 28 days, 8 1/5 days"
@@ -1457,6 +1461,10 @@ export default function LedgerIndex({
                                             ...newBookingForm.data,
                                             duty_days_count: val,
                                             duty_days_display: !Number.isNaN(n) && n > 0 ? formatDaysLabel(n) : newBookingForm.data.duty_days_display,
+                                            package_duration_days:
+                                                !Number.isNaN(n) && n > 0
+                                                    ? String(Math.max(1, Math.round(n)))
+                                                    : newBookingForm.data.package_duration_days,
                                         });
                                     }}
                                 />

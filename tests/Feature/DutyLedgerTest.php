@@ -651,4 +651,36 @@ class DutyLedgerTest extends TestCase
             'total_staff_salary' => 4000,
         ]);
     }
+
+    public function test_new_booking_syncs_package_duration_days_from_duty_days(): void
+    {
+        $admin = User::factory()->create();
+        $nurse = Staff::create([
+            'name' => 'Two Day Nurse',
+            'phone' => '9847111999',
+            'district' => 'Ernakulam',
+            'role_type' => 'staff_nurse',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)->post('/admin/ledger/bookings', [
+            'patient_name' => 'Two Day Patient',
+            'patient_gender' => 'female',
+            'bystander_name' => 'Bystander Two Days',
+            'bystander_phone' => '9847222888',
+            'service_type' => 'hospital_duty',
+            'location_name' => 'GMC Kalamassery',
+            'duty_start_date' => '2026-08-01',
+            'package_duration_days' => 28,
+            'staff_id' => $nurse->id,
+            'duty_days_display' => '2 days',
+            'duty_days_count' => 2,
+            'shift_salary' => 2000,
+            'office_charge' => 500,
+            'total_customer_charge' => 2500,
+        ])->assertRedirect('/admin/ledger');
+
+        $booking = ServiceBooking::whereHas('patient', fn ($q) => $q->where('name', 'Two Day Patient'))->firstOrFail();
+        $this->assertEquals(2, (int) $booking->package_duration_days);
+    }
 }

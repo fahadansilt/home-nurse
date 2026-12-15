@@ -261,6 +261,13 @@ class LedgerController extends Controller
 
             $bookingCode = ServiceBooking::generateBookingCode($validated['duty_start_date']);
 
+            $daysDisplay = $validated['duty_days_display'] ?? ($validated['package_duration_days'] ? $validated['package_duration_days'].' days' : '1 day');
+            $daysCount = (float) ($validated['duty_days_count'] ?? $this->parseDaysFromDisplay($daysDisplay));
+            $packageDurationDays = $validated['package_duration_days'] ?? null;
+            if ($daysCount > 0 && ($packageDurationDays === null || ((int) $packageDurationDays === 28 && $daysCount !== 28.0))) {
+                $packageDurationDays = max(1, (int) round($daysCount));
+            }
+
             $booking = ServiceBooking::create([
                 'booking_code' => $bookingCode,
                 'patient_id' => $patient->id,
@@ -271,7 +278,7 @@ class LedgerController extends Controller
                 'care_of' => $validated['care_of'] ?? null,
                 'duty_start_date' => $validated['duty_start_date'],
                 'duty_end_date' => $validated['duty_end_date'] ?? null,
-                'package_duration_days' => $validated['package_duration_days'] ?? 28,
+                'package_duration_days' => $packageDurationDays ?? 28,
                 'status' => 'active',
                 'remarks' => $validated['remarks'] ?? null,
             ]);
@@ -324,9 +331,6 @@ class LedgerController extends Controller
             $inTime = ! empty($validated['duty_in_time']) ? $validated['duty_in_time'] : '09:00:00';
             $dutyIn = Carbon::parse($validated['duty_start_date'].' '.$inTime);
             $dutyOut = ! empty($validated['duty_end_date']) ? Carbon::parse($validated['duty_end_date'].' 17:00:00') : null;
-
-            $daysDisplay = $validated['duty_days_display'] ?? ($validated['package_duration_days'] ? $validated['package_duration_days'].' days' : '1 day');
-            $daysCount = $validated['duty_days_count'] ?? $this->parseDaysFromDisplay($daysDisplay);
 
             $shift = DutyShift::create([
                 'service_booking_id' => $booking->id,
